@@ -1,0 +1,338 @@
+# Mes V.I.E. — espace privé de candidatures
+
+Espace **privé** du compte propriétaire, à `/vie`. La veille Claude quotidienne
+(Japon, Corée du Sud) y dépose les offres retenues et les documents adaptés ;
+Mon Focus prévient le téléphone ; j'y télécharge le dossier et je confirme
+l'envoi.
+
+Ce module **ne cherche rien** et n'appelle **aucun modèle**. La recherche
+reste celle de la veille existante, qui parle au site par l'API décrite ici.
+Il ne postule jamais à ma place.
+
+Contrat machine : [`docs/vie-api.yaml`](vie-api.yaml) (OpenAPI 3.1). Exemples
+de charges : `test/fixtures/vie/`.
+
+## Sommaire
+
+1. [Accès](#accès)
+2. [Flux](#flux)
+3. [Contrat de la veille](#contrat-de-la-veille-vie-runner1)
+4. [Documents](#documents)
+5. [Pages natif](#pages)
+6. [Notifications et Mon Focus](#notifications)
+7. [Configuration](#configuration)
+8. [Sauvegarde et restauration](#sauvegarde-et-restauration)
+9. [Tests et limites](#tests-et-limites)
+
+## Accès
+
+Trois portes, trois jetons, aucune ne passe par une autre :
+
+| Qui | Route | Preuve | Peut |
+|---|---|---|---|
+| Moi (navigateur) | `/api/vie/*` | cookie de session + rôle `admin` + `users.can_vie` + en-tête `X-Vie-Request: 1` sur les écritures | tout, dont « Candidature envoyée » |
+| Veille Claude | `/api/vie/runner/*` | `Bearer vie_run_…` | lire le contexte et les originaux, importer, vérifier, proposer un profil, déposer une adaptation |
+| Mac + Pages | `/api/vie/converter/*` | `Bearer vie_cvt_…` | prendre une tâche de conversion, rendre un `.pages` |
+| Mon Focus | `/api/vie/mobile/*` | `Bearer vie_dev_…` | résumé, événements, accusés, sa propre cible push, se dissocier |
+
+- `users.can_vie` est **recalculé à chaque démarrage** depuis
+  `VIE_OWNER_EMAIL` (défaut `AUTHOR_OWNER_EMAIL`, puis `ADMIN_EMAIL`) et n'est
+  accepté par aucune route d'édition des comptes. Un autre administrateur
+  reçoit 403 : il n'y a pas d'outrepassement admin.
+- Les jetons de service se créent dans **Réglages → Accès de service**. Ils
+  sont affichés **une seule fois**, stockés hachés (SHA-256), révocables, et
+  liés au compte propriétaire. Un jeton V.I.E. présenté ailleurs sur le site
+  est refusé ; un cookie de session présenté au runner aussi.
+- La veille ne peut **pas** marquer une candidature envoyée, ni modifier mon
+  suivi, ni réadapter une offre envoyée ou archivée (`409 offer_closed`).
+- Un appareil s'associe avec un **code court** (8 caractères, 10 min, usage
+  unique) généré depuis ma session web, dans Réglages → Appareils.
+- Toutes les réponses portent `Cache-Control: private, no-store` et
+  `X-Robots-Tag: noindex`. `/vie` est exclu des statistiques de visite, de
+  `robots.txt`, du sitemap et du service worker de l'atelier.
+- Les fichiers vivent dans `uploads/vie/<propriétaire>/` (jamais `public/`,
+  jamais `/api/images`) et ne sortent que par une route gardée, en pièce
+  jointe.
+
+## Flux
+
+```
+veille ──POST /runner/offers──▶ offre (transaction) ──▶ vie_events (outbox)
+                                                            │ après commit
+                                         notifieur (10 s) ──┤ regroupe 20 s
+                                                            ▼
+                                     FCM (données seules) ou relevé /mobile/feed
+                                                            ▼
+                     Mon Focus ──GET /mobile/events/:id──▶ revérifie ──▶ notification
+veille ──POST /runner/offers/:id/generations──▶ 18 documents ──▶ rendu DOCX/PDF
+                                                     └──▶ tâches Pages (Mac)
+moi ──/vie/:id──▶ télécharge ──▶ « Candidature envoyée » ──▶ plus de rappel
+20:00 Europe/Paris ──▶ un rappel par jour s'il reste des candidatures à envoyer
+```
+
+- **Première création effective seulement.** La clé de déduplication
+  `new_offer:<id>` garantit une seule alerte par offre, même si l'import est
+  rejoué. L'alerte part sans attendre les documents.
+- **Regroupement.** Les nouvelles offres arrivées dans la fenêtre
+  (`VIE_NEW_OFFER_GROUP_SEC`, 20 s par défaut) partent en une notification
+  « 3 nouvelles offres V.I.E. ».
+- **Import silencieux.** `import_mode: migration` (Réglages) ou `silent: true`
+  sur l'offre : l'offre est créée et compte dans « à envoyer », sans alerte.
+- **Revérification.** Avant d'afficher, Mon Focus relit l'événement : une
+  offre envoyée ou archivée entre-temps, ou un rappel devenu sans objet, n'est
+  pas affiché (`relevant: false`).
+- **Rappel du soir.** 20:00 Europe/Paris par défaut, réglable (heure, fuseau).
+  Fenêtre de deux heures ; une seule occurrence par date locale
+  (`vie_reminders`, clé `propriétaire + date`). Le compte est **recalculé au
+  moment d'envoyer** : s'il n'y a plus rien, rien ne part. Un serveur arrêté
+  toute la fenêtre note l'occurrence « manquée » et n'envoie pas en retard le
+  lendemain. Les changements d'heure sont gérés par `Intl`, sans heure
+  « locale » stockée en UTC.
+- Seule ma confirmation explicite « Candidature envoyée » arrête les rappels
+  pour une offre : ni un téléchargement, ni une ouverture.
+
+## Contrat de la veille (`vie-runner/1`)
+
+Toute écriture exige `Idempotency-Key` (8–100 caractères `[A-Za-z0-9_.:-]`).
+Même clé + même corps → réponse d'origine rejouée (`Idempotent-Replayed:
+true`) ; même clé + autre corps → `422 idempotency_key_reused`. Les 5xx ne
+sont pas mémorisées : réessayer est sûr.
+
+Le client fourni (`scripts/vie-runner.mjs`) dérive la clé du contenu :
+
+```bash
+export VIE_BASE_URL=https://baptiste-niszczota.com
+export VIE_RUNNER_TOKEN_FILE=~/.config/titisite/vie-runner.token   # chmod 600
+node scripts/vie-runner.mjs context > contexte.json
+RUN=$(node scripts/vie-runner.mjs run-start | jq -r .run_id)
+node scripts/vie-runner.mjs import offres.json --run "$RUN"
+node scripts/vie-runner.mjs generate <offer_id> contenu.json
+node scripts/vie-runner.mjs run-finish "$RUN" completed couverture.json
+```
+
+| Étape | Requête | Notes |
+|---|---|---|
+| Contexte | `GET /runner/context` | profil **validé** sans coordonnées ni éligibilité, préférences, `import_mode`, originaux (métadonnées), offres connues (`source_key`, `fingerprint`, état `open`/`applied`/`archived`) |
+| Original | `GET /runner/templates/:id/file` | lecture seule |
+| Veille | `POST /runner/runs` puis `PATCH /runner/runs/:id` | couverture : `sources`, `consulted`, `failed`, `found`, `retained`, `imported`, `notes` ; statut final `completed`/`partial`/`failed` |
+| Offre | `POST /runner/offers` | voir `test/fixtures/vie/offer.json` ; 201 créée, 200 mise à jour |
+| Vérification | `POST /runner/offers/:id/check` | `{ check_ok: true, availability }` ou `{ check_ok: false }` : une lecture ratée ne ferme jamais une offre |
+| Profil | `PUT /runner/profile-draft` | brouillon + divergences ; **je** le valide sur le site |
+| Adaptation | `POST /runner/offers/:id/generations` | voir `test/fixtures/vie/generation.json` ; exige `profile_version` = version validée |
+| État | `GET /runner/generations/:id` | statut de chaque fichier |
+
+Règles de l'import :
+
+- `offer.country` ∈ `JP`, `KR` ; `title`, `company.name`, `source.name` et
+  (`source.reference` ou un lien d'offre) obligatoires.
+- Les liens ne sont gardés que s'ils sont `http(s)` publics : pas d'IP privée,
+  de `localhost`, d'identifiants dans l'URL, de `javascript:`, ni de chemin
+  interne du site (`422 unsafe_link`).
+- `provenance` par champ : `offer`, `apply_page`, `company_site`, `other`.
+  Un champ absent s'affiche « Non précisé ».
+- Une même offre est reconnue à sa clé de source (`source:référence` ou URL
+  normalisée) ; un repost à son empreinte (entreprise, poste, ville, pays).
+- Le score est **calculé par le site** (35 technique / 25 missions /
+  15 expérience / 15 langues / 10 formation), à partir des `match` 0..1 de
+  `evaluation.criteria` et du profil validé. Une langue obligatoire au-dessus
+  du niveau déclaré est **bloquante** ; « débutant » n'est jamais un niveau
+  professionnel. L'éligibilité V.I.E. est vérifiée à part.
+
+Règles de l'adaptation (refus `422` avec la liste des erreurs) :
+
+- 4 CV (modèles A et B × FR/EN) et 2 lettres (FR/EN), chaque entrée renvoyant
+  par `ref` à une expérience, une formation, une compétence ou un centre
+  d'intérêt **du profil validé**.
+- Aucun chiffre absent du profil ou de l'offre, aucun gabarit
+  (`[Entreprise]`, `XXX`, `Lorem`…), aucun terme interdit du profil (anciens
+  noms d'entreprise…), aucune coordonnée : le rendu les injecte.
+- La lettre nomme l'entreprise, le poste et la référence.
+
+## Documents
+
+Une adaptation = une **version**. Elle produit 18 lignes : 6 contenus
+(CV A/B × FR/EN, lettre FR/EN) × 3 formats.
+
+| Format | Produit par | Vérifié par |
+|---|---|---|
+| Word `.docx` | le site (`render/docx.js`, compatible Word et Pages) | relecture du ZIP et du texte |
+| PDF | le site (`pdfkit`, texte sélectionnable, liens actifs) | relecture du texte |
+| Pages `.pages` | **le Mac** (Pages lui-même) | paquet `Index/Document.iwa` ; un `.docx` renommé est refusé |
+
+- Noms ASCII uniques, 150 caractères au plus :
+  `Baptiste_Niszczota_CV_ModeleA_Entreprise_Poste_JP_EN_Reference_20261206.docx`
+  (`_v2`, `_v3` pour les versions suivantes).
+- Une nouvelle adaptation **ne remplace jamais** une version déjà envoyée :
+  « Candidature envoyée » fige `applied_generation_id`.
+- `GET /api/vie/generations/:id/manifest` : matrice, tailles, SHA-256,
+  version du profil et des originaux.
+- Téléchargement : modèle A/B/les deux, langue FR/EN/les deux, format
+  Word/PDF/Pages/tous, contenu CV/lettre/les deux. Un seul fichier → direct ;
+  plusieurs → ZIP privé construit à la volée. La lettre n'est pas dupliquée
+  quand on demande les deux modèles. Sélection incomplète → `409` avec la
+  liste des manquants, et l'interface propose les fichiers prêts
+  (`partial=1`).
+
+États affichés : « Word et PDF prêts, Pages en attente » (convertisseur
+configuré), « Pages natif : non configuré » (aucun jeton convertisseur actif).
+
+## Pages
+
+Pages n'a pas d'export en ligne de commande et le format n'est pas public :
+le seul `.pages` honnête est celui que **Pages enregistre**. Le convertisseur
+tourne donc sur mon Mac et n'envoie mes CV à aucun service tiers ni à iCloud.
+
+### Mise en place (une fois)
+
+1. Sur le site : Réglages → Accès de service → « Convertisseur Pages ».
+   Copier le jeton affiché (une seule fois).
+2. Sur le Mac (Node 22, Pages installé dans `/Applications`) :
+
+   ```bash
+   git clone <titisite> ~/titisite && cd ~/titisite && npm ci --omit=dev
+   security add-generic-password -a "$USER" -s titisite-vie-converter -w 'vie_cvt_…'
+   VIE_BASE_URL=https://baptiste-niszczota.com node scripts/vie-pages-converter.mjs --check
+   ```
+
+3. Première conversion à la main, pour accepter l'autorisation macOS
+   « Terminal veut contrôler Pages » :
+
+   ```bash
+   VIE_BASE_URL=https://baptiste-niszczota.com node scripts/vie-pages-converter.mjs
+   ```
+
+4. Agent `launchd` toutes les 10 minutes, session ouverte —
+   `~/Library/LaunchAgents/com.baptiste.vie-pages.plist` :
+
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+   <plist version="1.0"><dict>
+     <key>Label</key><string>com.baptiste.vie-pages</string>
+     <key>ProgramArguments</key><array>
+       <string>/usr/local/bin/node</string>
+       <string>/Users/MOI/titisite/scripts/vie-pages-converter.mjs</string>
+     </array>
+     <key>EnvironmentVariables</key><dict>
+       <key>VIE_BASE_URL</key><string>https://baptiste-niszczota.com</string>
+     </dict>
+     <key>StartInterval</key><integer>600</integer>
+     <key>StandardOutPath</key><string>/tmp/vie-pages.log</string>
+     <key>StandardErrorPath</key><string>/tmp/vie-pages.log</string>
+   </dict></plist>
+   ```
+
+   ```bash
+   launchctl load ~/Library/LaunchAgents/com.baptiste.vie-pages.plist
+   ```
+
+### Fonctionnement
+
+`POST /converter/jobs/claim` réserve au plus 4 tâches pour 10 minutes (bail).
+Pour chacune : télécharger le `.docx` dans un dossier temporaire `0700`,
+vérifier son SHA-256, `osascript -l JavaScript` ouvre et **enregistre** dans
+Pages (les chemins passent en arguments, jamais dans le texte du script),
+contrôle du paquet, `PUT /converter/jobs/:id/result` avec
+`X-Content-SHA256`. Le dossier temporaire est effacé. Trois échecs → la
+version reste « Pages en échec », Word et PDF ne sont pas touchés.
+
+Révoquer le jeton dans les Réglages arrête tout ; la carte repasse à « Pages
+natif : non configuré » pour les adaptations suivantes.
+
+> Non testé sur un vrai Mac depuis la session qui l'a écrit : la vérification
+> côté serveur (paquet réel accepté, `.docx` renommé refusé, empreinte
+> fausse refusée) l'est, le dialogue avec Pages ne l'est pas.
+
+## Notifications
+
+Contrat côté téléphone : `contracts/titisite-vie--mon-focus.md` du dépôt
+AndroidApp.
+
+- Charge **données seules**, minimale :
+  `{ v: "1", event_id, type, path, created_at, expires_at }`. Ni titre, ni
+  entreprise, ni lien de document, ni jeton. Le texte affiché vient de
+  `GET /mobile/events/:id`, relu par Mon Focus avec son jeton d'appareil.
+- Types visibles : `new_offer`, `evening_reminder`, `test` (priorité haute).
+  Silencieux : `documents_ready`, `sync` (priorité normale, `collapse_key`).
+- Écran verrouillé : texte **générique** par défaut (« Nouvelle offre
+  V.I.E. », « 2 candidatures à envoyer ») ; Réglages → Notifications pour
+  afficher le poste.
+- Étiquettes stables : `vie_new_offer`, `vie_reminder_<date>` ; Mon Focus
+  déduplique par `event_id`.
+- **Sans FCM**, rien n'est perdu : les événements restent dans
+  `GET /mobile/feed`, que Mon Focus relève périodiquement (WorkManager,
+  ~15 min au mieux, selon Android). La réception n'est **jamais instantanée
+  garantie** : Android peut retarder les deux chemins (Doze, économiseur).
+- Accusés : `received`, `displayed`, `opened`, `dismissed`, `stale` →
+  Réglages → Diagnostic.
+
+### Activer FCM
+
+1. Projet Firebase, application Android `fr.monfocus` (et `fr.monfocus.debug`
+   si besoin). Le `google-services.json` va côté Mon Focus (voir son
+   `docs/INTEGRATIONS.md`).
+2. Compte de service avec le rôle « Firebase Cloud Messaging API Admin ».
+   Clé JSON **hors du dépôt** : `/etc/titisite/vie-fcm.json`, `chmod 600`,
+   propriétaire l'utilisateur du service.
+3. `.env` : `VIE_FCM_SERVICE_ACCOUNT_FILE=/etc/titisite/vie-fcm.json`, puis
+   redémarrer. Réglages → Diagnostic affiche « FCM configuré ».
+
+Le serveur n'appelle que `https://oauth2.googleapis.com/token` et
+`https://fcm.googleapis.com/v1/…` ; un `token_uri` différent dans la clé est
+refusé.
+
+## Configuration
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `VIE_OWNER_EMAIL` | `AUTHOR_OWNER_EMAIL`, puis `ADMIN_EMAIL` | seul compte propriétaire |
+| `VIE_FCM_SERVICE_ACCOUNT_FILE` | — | clé FCM (sans elle : relevé seulement) |
+| `VIE_NEW_OFFER_GROUP_SEC` | `20` | fenêtre de regroupement (0–300) |
+| `VIE_NOTIFY_INTERVAL_MS` | `10000` | cadence du notifieur |
+
+Tout le reste se règle dans `/vie/reglages` et vit en base (`vie_settings`).
+
+## Sauvegarde et restauration
+
+`deploy/backup.sh` couvre déjà tout : `data.sqlite` (tables `vie_*`) par
+`.backup`, et le dossier `uploads/` entier, donc `uploads/vie/`. Rien à
+ajouter. La clé FCM (`/etc/titisite/vie-fcm.json`) n'est **pas** dans la
+sauvegarde : la garder à part (gestionnaire de mots de passe) ou en recréer
+une dans Firebase.
+
+Restauration :
+
+```bash
+pm2 stop titisite
+cp sauvegarde/data.sqlite data.sqlite
+rsync -a sauvegarde/uploads/ uploads/
+pm2 start titisite
+```
+
+Au démarrage : migrations additives, reprise des rendus interrompus,
+notifieur et rappel relancés. Un rappel dont la fenêtre est passée pendant
+l'arrêt est noté « manqué », jamais envoyé en retard. Les jetons (veille,
+convertisseur, appareils) survivent à la restauration ; un appareil associé
+**après** la sauvegarde devra être réassocié.
+
+## Tests et limites
+
+```bash
+node --test test/vie.test.js test/vie-logic.test.js
+```
+
+`test/vie.test.js` démarre un vrai serveur (accès, import, notification,
+documents, téléchargements, Pages, mobile, révocations) ;
+`test/vie-logic.test.js` teste en mémoire le rappel (heure d'été, fuseau
+Asie, redémarrage, fenêtre manquée), le regroupement, le score, les noms et
+les liens.
+
+Limites connues :
+
+- Pas de vrai téléphone, de vrai Mac ni de production dans les tests : FCM
+  est remplacé par un fournisseur fichier (`VIE_PUSH_PROVIDER=file`), Pages
+  par un paquet construit.
+- Le rendu DOCX/PDF suit une mise en page fixe par modèle ; mes originaux
+  déposés servent de référence à la veille, pas de gabarit au moteur.
+- Le score dépend des `match` fournis par la veille : le site les borne et les
+  pondère, il ne lit pas l'annonce lui-même.

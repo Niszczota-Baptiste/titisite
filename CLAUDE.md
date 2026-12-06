@@ -93,6 +93,21 @@ Single-process Node app:
   ajouter. Fonctions natives derrière des ports (`src/mobile/platform/*.js`,
   `recorderPort.js`) avec repli navigateur. Parcours de bout en bout :
   `npm run test:atelier` (Playwright + banc « conteneur » `test/e2e/container.js`).
+- **Mes V.I.E.** (`/vie`, `docs/vie.md`, contrat `docs/vie-api.yaml`) : espace
+  PRIVÉ de candidatures du propriétaire (`users.can_vie`, recalculé au boot depuis
+  `VIE_OWNER_EMAIL` → `AUTHOR_OWNER_EMAIL` → `ADMIN_EMAIL`, sans outrepassement
+  admin, `X-Vie-Request: 1` exigé sur les écritures). Ne cherche rien et n'appelle aucun
+  modèle : la veille Claude externe parle au site avec un jeton de service
+  `vie_run_` (haché, révocable, jamais la session ni le JWT), le Mac avec
+  `vie_cvt_` (Pages natif, `scripts/vie-pages-converter.mjs`), Mon Focus avec
+  `vie_dev_` (code d'association court). Back `server/vie/*` +
+  `server/routes/vie.js` ; front `src/components/vie/*` (CSS `vie-`). Outbox
+  `vie_events` (dédup par `dedup_key`, émis APRÈS commit, notifieur hors
+  transaction), charge push minimale `{v,event_id,type,path,created_at,expires_at}`,
+  rappel du soir une fois par date locale (`vie_reminders`), recompté avant envoi.
+  Documents : une adaptation = une version, jamais écrasée ; DOCX/PDF rendus et
+  RELUS par le site, `.pages` seulement s'il vient de Pages (`.docx` renommé
+  refusé). Fichiers sous `uploads/vie/`, servis en pièce jointe derrière la garde.
 - Public-site collections (`projects`, `tracks`, `education`, `experience`,
   `currently`) use a **JSON-blob table per name** (`server/db.js#listAll/insert/update/remove/reorder`).
   CRUD UI uses `ItemList` (`src/components/admin/ItemList.jsx`) — pass
@@ -630,4 +645,5 @@ First boot creates the DB at `DB_PATH` (default `./data.sqlite`) and seeds:
 | New tool/field in the vault workshop | the field in `server/vault/validate.js#normalizeDoc` (it strips anything it doesn't know), then the tool in `src/components/vault/Toolbar.jsx` + its gesture in `PlanCanvas.jsx` + its fiche in `Inspector.jsx` — see `docs/salle-des-coffres.md` |
 | New native capability of the Mon Atelier app | the adapter in `src/mobile/platform/` (with its browser fallback), the Kotlin plugin in the AndroidApp repo (`apps/mon-atelier`), and the contracts table in `docs/atelier-mobile.md` |
 | New element kind / relation / consistency rule in the author space | `server/author/enums.js` (+ `schema.js`, `consistency.js#RULES`) and the display mirror `src/components/author/kinds.js` — see `docs/atelier-auteur.md` |
+| New field / rule in Mes V.I.E. | the server normalizer (`server/vie/offers.js#normalizeOffer`, `generation.js#validateGeneration`, `settings.js`) — it drops what it doesn't know — then `docs/vie-api.yaml`, the fixture in `test/fixtures/vie/`, and the display in `src/components/vie/` ; a new push field also changes `contracts/titisite-vie--mon-focus.md` in AndroidApp — see `docs/vie.md` |
 | New lore entry type / status / tab | `server/lore/enums.js` + visual meta in `src/components/lore/theme.js`; tabs via `TABS` in `src/pages/Lore.jsx` — see `docs/lore.md` |

@@ -117,7 +117,8 @@ function sanitizePath(raw) {
 // Should this path be excluded from analytics entirely? Back-office routes
 // (admin/project workspaces) are private and not interesting for public stats.
 function isBackOfficePath(p) {
-  return p.startsWith('/admin') || p.startsWith('/project') || p.startsWith('/playlist') || p.startsWith('/auteur');
+  return p.startsWith('/admin') || p.startsWith('/project') || p.startsWith('/playlist') || p.startsWith('/auteur')
+    || p === '/vie' || p.startsWith('/vie/');
 }
 
 // Interaction events we accept from the public site. Anything else is dropped

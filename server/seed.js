@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { COLLECTIONS, count, insert, migrate } from './db.js';
 import { ensureSeedUsers } from './users.js';
 import { syncAuthorOwner } from './author/access.js';
+import { syncVieOwner } from './vie/access.js';
 import { seedWritingIfEmpty } from './seed-writing.js';
 import { seedItemsIfEmpty } from './seed-items.js';
 import { seedLoreIfEmpty } from './seed-lore.js';
@@ -37,6 +38,9 @@ export async function seedIfEmpty({ force = false } = {}) {
   // boot (AUTHOR_OWNER_EMAIL, défaut ADMIN_EMAIL) — après la création des
   // comptes, pour que le premier démarrage l'attribue aussi.
   results.author = syncAuthorOwner();
+  // Mes V.I.E. : même règle (VIE_OWNER_EMAIL, sinon AUTHOR_OWNER_EMAIL, sinon
+  // ADMIN_EMAIL), rejouée à chaque boot.
+  results.vie = syncVieOwner();
 
   for (const name of COLLECTIONS) {
     const existing = count(name);

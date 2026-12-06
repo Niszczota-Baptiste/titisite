@@ -1,0 +1,36 @@
+{
+  "source": { "name": "Mon Volontariat International", "reference": "VIE-224466", "url": "https://mon-vie-via.businessfrance.fr/offres/224466", "consulted_at": "2026-12-06T07:10:00Z" },
+  "check_ok": true,
+  "availability": "open",
+  "retained": true,
+  "offer": {
+    "title": "VIE - Software Engineer (H/F)",
+    "summary_fr": "Ingénieur logiciel V.I.E. au sein de l'équipe produit à Tokyo.",
+    "company": { "name": "Exemple Japan K.K.", "url": "https://www.example.com/jp" },
+    "country": "JP",
+    "city": "Tokyo",
+    "contract": { "vie_verified": true, "domain": "Informatique", "job_type": "Développement logiciel", "remote": null },
+    "mission": { "summary": "Développer des outils web pour les équipes commerciales.", "tasks": ["Développer des API Node.js", "Maintenir une interface React"], "skills": ["JavaScript", "React", "Node.js"] },
+    "dates": { "published": "2026-12-01", "deadline": "2027-01-15", "start": "2027-03-01" },
+    "duration": { "months": 12, "start": "2027-03-01", "end": null },
+    "languages": [
+      { "language": "Anglais", "level": "courant", "requirement": "mandatory" },
+      { "language": "Japonais", "level": "JLPT N3", "requirement": "preferred" }
+    ],
+    "experience": { "level": "Première expérience", "prerequisites": ["Bac+5 informatique"] },
+    "education": { "level": "Bac+5" },
+    "conditions": { "allowance": null, "benefits": [], "reserves": null },
+    "links": { "offer": "https://mon-vie-via.businessfrance.fr/offres/224466", "apply": null }
+  },
+  "provenance": { "company.url": "company_site" },
+  "evaluation": {
+    "criteria": {
+      "technical": { "match": 0.8, "evidence": ["React et Node.js en production (exp-1)"], "gaps": ["Pas d'expérience cloud AWS"] },
+      "missions": { "match": 0.7, "evidence": ["Outils internes déjà réalisés (exp-2)"] },
+      "experience": { "match": 0.6 },
+      "education": { "match": 1 }
+    },
+    "strengths": ["Stage déjà effectué au Japon"],
+    "gaps": ["Japonais débutant"]
+  }
+}

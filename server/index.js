@@ -53,6 +53,8 @@ import { writingAdminRouter } from './routes/writing-admin.js';
 import { workspacesRouter } from './routes/workspaces.js';
 import { seedIfEmpty } from './seed.js';
 import { createPlaylistFeature } from './playlist/router.js';
+import { vieRouter } from './routes/vie.js';
+import { startVie, stopVie } from './vie/lifecycle.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -353,6 +355,12 @@ app.use('/api/vault-categories', vaultCategoriesRouter);
 // derrière la même garde. Cf. server/author/access.js et docs/atelier-auteur.md.
 app.use('/api/author', authorRouter);
 
+// Mes V.I.E. : espace privé du propriétaire (rôle admin + users.can_vie, sans
+// outrepassement admin), plus trois portes de service distinctes — veille
+// (jeton `runner`), convertisseur Pages (jeton `converter`), Mon Focus (jeton
+// d'appareil). Cf. server/vie/access.js et docs/vie.md.
+app.use('/api/vie', vieRouter);
+
 // Cross-project Minecraft admin (all workspaces' chests/resources) + shops.
 app.use('/api/minecraft-admin', minecraftAdminRouter);
 
@@ -439,6 +447,9 @@ const server = app.listen(PORT, () => {
 // Email digest scheduler — no-op if SMTP is not configured.
 startDigestScheduler();
 playlistFeature.start();
+// Mes V.I.E. : reprise des rendus interrompus, répartiteur des notifications,
+// rappel du soir.
+startVie();
 
 // Slowloris cap on header reads. 30 s is far more than any legitimate client
 // needs and tight enough to drop pathological connections.
@@ -457,6 +468,7 @@ function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   void playlistFeature.stop();
+  stopVie();
   console.log(`[server] ${signal} received — closing (max 30 s)…`);
   const force = setTimeout(() => {
     console.warn('[server] forced exit after 30 s.');

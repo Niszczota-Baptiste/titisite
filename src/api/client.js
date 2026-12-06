@@ -121,6 +121,8 @@ async function request(method, path, body) {
   // Atelier d'auteur : en-tête anti-CSRF exigé par le serveur sur les écritures.
   const author = path.startsWith('/author/');
   if (author) headers['X-Author-Request'] = '1';
+  // Mes V.I.E. : même principe (en-tête exigé sur les écritures).
+  if (path.startsWith('/vie/')) headers['X-Vie-Request'] = '1';
   let res;
   try {
     res = await fetch(`/api${path}`, {
@@ -161,6 +163,7 @@ export function uploadFile(path, formData, { onProgress } = {}) {
     xhr.open('POST', `/api${path}`);
     xhr.withCredentials = true;
     if (path.startsWith('/author/')) xhr.setRequestHeader('X-Author-Request', '1');
+    if (path.startsWith('/vie/')) xhr.setRequestHeader('X-Vie-Request', '1');
     if (onProgress && xhr.upload) {
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable) onProgress(e.loaded / e.total);
@@ -1212,6 +1215,36 @@ export const api = {
         manuscriptUrl: `/api${b}/export/manuscript`,
       };
     },
+  },
+
+  // Mes V.I.E. (espace privé du propriétaire). Les téléchargements passent par
+  // `downloadUrl` + triggerDownload : même origine, cookie de session, jamais
+  // de lien public.
+  vie: {
+    overview: () => request('GET', '/vie/overview'),
+    offers:   (params = {}) => request('GET', `/vie/offers${qs(params)}`),
+    offer:    (id) => request('GET', `/vie/offers/${encodeURIComponent(id)}`),
+    track:    (id, body) => request('POST', `/vie/offers/${encodeURIComponent(id)}/tracking`, body),
+    plan:     (id, sel) => request('GET', `/vie/offers/${encodeURIComponent(id)}/download/plan${qs(sel)}`),
+    downloadUrl: (id, sel) => `/api/vie/offers/${encodeURIComponent(id)}/download${qs(sel)}`,
+    documentUrl: (docId) => `/api/vie/documents/${encodeURIComponent(docId)}/file`,
+    manifest: (genId) => request('GET', `/vie/generations/${encodeURIComponent(genId)}/manifest`),
+    settings: () => request('GET', '/vie/settings'),
+    saveSettings: (body) => request('PUT', '/vie/settings', body),
+    profile:  () => request('GET', '/vie/profile'),
+    saveDraft: (body) => request('PUT', '/vie/profile/draft', body),
+    validateProfile: (version) => request('POST', '/vie/profile/validate', { version }),
+    templates: () => request('GET', '/vie/templates'),
+    uploadTemplate: (slot, formData, opts) => uploadFile(`/vie/templates/${encodeURIComponent(slot)}`, formData, opts),
+    templateUrl: (id) => `/api/vie/templates/${encodeURIComponent(id)}/file`,
+    access:   () => request('GET', '/vie/access'),
+    createCredential: (kind, name) => request('POST', '/vie/access/credentials', { kind, name }),
+    revokeCredential: (id) => request('DELETE', `/vie/access/credentials/${id}`),
+    pairingCode: () => request('POST', '/vie/access/pairing-code'),
+    revokeDevice: (id) => request('DELETE', `/vie/access/devices/${id}`),
+    testDevice: (id) => request('POST', `/vie/access/devices/${id}/test`),
+    runs: () => request('GET', '/vie/runs'),
+    diagnostics: () => request('GET', '/vie/diagnostics'),
   },
 
   // Global

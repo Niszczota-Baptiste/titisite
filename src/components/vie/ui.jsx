@@ -1,0 +1,159 @@
+import { ACC, ACC_RGB } from '../admin/ui';
+
+// Primitives visuelles de Mes V.I.E. — mêmes couleurs et polices que le site
+// (fond #050511, accent lavande, Space Grotesk / Inter). Les styles qui
+// dépendent de la largeur d'écran sont dans VIE_CSS (classes `vie-`), dès
+// 360 px.
+
+export { ACC, ACC_RGB };
+export const TEXT = '#ede8f8';
+export const MUTED = 'rgba(180,170,200,0.62)';
+export const LINE = 'rgba(80,50,130,0.24)';
+export const PANEL = 'rgba(14,9,28,0.72)';
+export const OK = '#8fe3b0';
+export const WARN = '#f3c77a';
+export const BAD = '#ff8a9b';
+
+export const VIE_CSS = `
+.vie-root { min-height: 100vh; background: radial-gradient(1200px 600px at 10% -10%, rgba(80,40,140,0.18), transparent), #050511; color: ${TEXT}; font-family: 'Inter', sans-serif; }
+.vie-wrap { max-width: 1040px; margin: 0 auto; padding: 18px 16px 64px; }
+.vie-root a { color: ${ACC}; }
+.vie-root :focus-visible { outline: 2px solid ${ACC}; outline-offset: 2px; border-radius: 6px; }
+.vie-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.vie-title { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 24px; letter-spacing: -0.4px; margin: 0; }
+.vie-nav { display: flex; gap: 6px; flex-wrap: wrap; }
+.vie-nav a { text-decoration: none; padding: 7px 12px; border-radius: 8px; border: 1px solid ${LINE}; color: rgba(232,228,248,0.8); font-size: 13px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; }
+.vie-nav a[aria-current="page"] { background: rgba(${ACC_RGB},0.14); border-color: rgba(${ACC_RGB},0.5); color: ${ACC}; }
+.vie-panel { background: ${PANEL}; border: 1px solid ${LINE}; border-radius: 12px; padding: 16px; }
+.vie-grid2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.vie-cards { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.vie-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.vie-tab { flex: 0 0 auto; background: transparent; border: 1px solid ${LINE}; color: rgba(232,228,248,0.78); border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; font-family: 'Inter', sans-serif; }
+.vie-tab[aria-pressed="true"] { background: rgba(${ACC_RGB},0.16); border-color: rgba(${ACC_RGB},0.55); color: ${ACC}; }
+.vie-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.vie-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.vie-field > span { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: ${MUTED}; font-weight: 600; }
+.vie-input, .vie-select, .vie-textarea { background: rgba(14,8,32,0.85); border: 1px solid ${LINE}; border-radius: 8px; color: ${TEXT}; padding: 9px 11px; font-size: 14px; font-family: 'Inter', sans-serif; min-width: 0; }
+.vie-textarea { min-height: 90px; resize: vertical; width: 100%; box-sizing: border-box; }
+.vie-btn { border: 1px solid transparent; border-radius: 8px; padding: 9px 14px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 13.5px; cursor: pointer; min-height: 40px; }
+.vie-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.vie-btn-primary { background: ${ACC}; color: #08051a; }
+.vie-btn-ghost { background: transparent; color: rgba(232,228,248,0.85); border-color: rgba(80,50,130,0.4); }
+.vie-btn-danger { background: transparent; color: ${BAD}; border-color: rgba(255,100,120,0.35); }
+.vie-btn-ok { background: ${OK}; color: #06210f; }
+.vie-dl { display: grid; grid-template-columns: 1fr; gap: 2px 14px; margin: 0; }
+.vie-dl dt { font-size: 11px; letter-spacing: 0.8px; text-transform: uppercase; color: ${MUTED}; font-weight: 600; margin-top: 8px; }
+.vie-dl dd { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.vie-h2 { font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700; margin: 0 0 10px; }
+.vie-h3 { font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 700; margin: 14px 0 6px; color: rgba(232,228,248,0.9); }
+.vie-muted { color: ${MUTED}; }
+.vie-small { font-size: 12.5px; }
+.vie-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; border: 1px solid currentColor; white-space: nowrap; }
+.vie-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.vie-table th, .vie-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgba(80,50,130,0.18); vertical-align: top; }
+.vie-table th { color: ${MUTED}; font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.6px; }
+.vie-scroll { overflow-x: auto; }
+.vie-sticky { position: sticky; bottom: 0; background: linear-gradient(transparent, #050511 30%); padding-top: 14px; }
+.vie-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.vie-code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: rgba(0,0,0,0.35); border: 1px solid ${LINE}; border-radius: 8px; padding: 10px; overflow-wrap: anywhere; user-select: all; }
+@media (min-width: 720px) {
+  .vie-wrap { padding: 28px 24px 80px; }
+  .vie-grid2 { grid-template-columns: 1fr 1fr; }
+  .vie-cards { grid-template-columns: 1fr 1fr; }
+  .vie-dl { grid-template-columns: 180px 1fr; }
+  .vie-dl dt { margin-top: 0; padding-top: 6px; }
+  .vie-dl dd { padding-top: 4px; }
+  .vie-sticky { position: static; background: none; padding-top: 0; }
+}
+`;
+
+export function Badge({ color = ACC, children, title }) {
+  return <span className="vie-badge" style={{ color }} title={title}>{children}</span>;
+}
+
+export function Btn({ variant = 'ghost', className = '', ...rest }) {
+  return <button type="button" {...rest} className={`vie-btn vie-btn-${variant} ${className}`} />;
+}
+
+export function Panel({ title, children, actions, id, as: Tag = 'section' }) {
+  return (
+    <Tag className="vie-panel" aria-labelledby={title && id ? `${id}-h` : undefined}>
+      {(title || actions) && (
+        <div className="vie-row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+          {title && <h2 className="vie-h2" id={id ? `${id}-h` : undefined}>{title}</h2>}
+          {actions}
+        </div>
+      )}
+      {children}
+    </Tag>
+  );
+}
+
+export function Notice({ tone = 'info', children, role }) {
+  const colors = { info: ['rgba(201,168,232,0.08)', 'rgba(201,168,232,0.35)', TEXT], ok: ['rgba(143,227,176,0.08)', 'rgba(143,227,176,0.4)', OK], warn: ['rgba(243,199,122,0.08)', 'rgba(243,199,122,0.4)', WARN], bad: ['rgba(255,100,120,0.08)', 'rgba(255,100,120,0.35)', BAD] };
+  const [bg, border, color] = colors[tone] || colors.info;
+  return <div role={role} style={{ background: bg, border: `1px solid ${border}`, color, borderRadius: 8, padding: '10px 12px', fontSize: 13.5, lineHeight: 1.45 }}>{children}</div>;
+}
+
+export const NS = 'Non précisé';
+export const show = (v) => (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length) ? NS : v);
+
+export const COUNTRY = { JP: 'Japon', KR: 'Corée du Sud' };
+export const AVAILABILITY = {
+  open: { label: 'Ouverte', color: OK },
+  unverified: { label: 'À vérifier', color: WARN },
+  closed: { label: 'Fermée', color: BAD },
+  expired: { label: 'Expirée', color: BAD },
+};
+export const STATE = {
+  new: { label: 'À traiter', color: ACC },
+  shortlisted: { label: 'Intéressante', color: WARN },
+  applied: { label: 'Envoyée', color: OK },
+  archived: { label: 'Archivée', color: MUTED },
+};
+export const PROVENANCE = { offer: 'annonce', apply_page: 'page de candidature', company_site: 'site de l\'entreprise', other: 'autre source' };
+
+export function fmtDate(iso) {
+  if (!iso) return NS;
+  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+  if (!y) return NS;
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+export function fmtTs(sec, { time = true } = {}) {
+  if (!sec) return NS;
+  return new Date(sec * 1000).toLocaleString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', ...(time ? { hour: '2-digit', minute: '2-digit' } : {}) });
+}
+
+export function daysUntil(iso) {
+  if (!iso) return null;
+  const t = Date.parse(`${iso.slice(0, 10)}T23:59:59`);
+  return Math.ceil((t - Date.now()) / 86400000);
+}
+
+// Codes d'erreur du serveur → phrase qui dit quoi faire.
+const ERR = {
+  not_authenticated: 'Session expirée : reconnecte-toi.',
+  forbidden: 'Cet espace est réservé au propriétaire.',
+  csrf_header_missing: 'Requête refusée (protection anti-falsification). Recharge la page.',
+  version_conflict: 'Cette offre a changé dans un autre onglet. Recharge pour voir la dernière version.',
+  selection_incomplete: 'Une partie de la sélection n\'est pas encore prête.',
+  nothing_ready: 'Rien n\'est encore prêt dans cette sélection.',
+  no_documents: 'Aucun document n\'a encore été préparé pour cette offre.',
+  divergences_unresolved: 'Tranche d\'abord chaque divergence (champ « résolution ») avant de valider.',
+  profile_invalid: 'Le profil n\'est pas un objet JSON valide.',
+  profile_identity_required: 'Prénom et nom sont obligatoires.',
+  invalid_time: 'Heure invalide (format HH:MM).',
+  invalid_timezone: 'Fuseau horaire inconnu (ex. Europe/Paris).',
+  unsupported_file: 'Format non reconnu : dépose un .docx, .pdf, .pages ou .txt.',
+  file_too_large: 'Fichier trop lourd (15 Mo maximum).',
+  invalid_snooze: 'Choisis une date future.',
+  invalid_applied_on: 'La date d\'envoi ne peut pas être dans le futur.',
+  rate_limited: 'Trop de requêtes : réessaie dans une minute.',
+  push_provider_unavailable: 'Aucun service de notification n\'est configuré sur le serveur.',
+};
+export function errText(e) {
+  if (!e) return null;
+  const code = e.body?.error || e.message;
+  return ERR[code] || (e.status >= 500 ? 'Erreur du serveur. Réessaie plus tard.' : `Action impossible (${code}).`);
+}

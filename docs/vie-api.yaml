@@ -1,0 +1,626 @@
+openapi: 3.1.0
+info:
+  title: Mes V.I.E. — API de service
+  version: '1'
+  description: |
+    Contrat des trois clients machine du module privé Mes V.I.E. (docs/vie.md) :
+    la veille Claude (`vie-runner/1`), le convertisseur Pages du Mac
+    (`vie-converter/1`) et Mon Focus (`vie-mobile/1`, miroir dans le dépôt
+    AndroidApp : contracts/titisite-vie--mon-focus.md).
+
+    Les routes du propriétaire (navigateur, cookie + `X-Vie-Request: 1`) ne
+    font pas partie du contrat : elles suivent l'interface.
+
+    Règle de compatibilité : ajouter un champ est compatible ; en retirer un
+    ou en changer le sens impose une nouvelle version. Un client ignore les
+    champs qu'il ne connaît pas.
+
+    Erreurs : `{ "error": "<code>", ... }`. Les codes sont stables ; le texte
+    affiché est choisi par le client.
+servers:
+  - url: https://baptiste-niszczota.com/api/vie
+security: []
+
+components:
+  securitySchemes:
+    runner:
+      type: http
+      scheme: bearer
+      description: Jeton `vie_run_…` (Réglages → Accès de service). Haché en base, révocable.
+    converter:
+      type: http
+      scheme: bearer
+      description: Jeton `vie_cvt_…`.
+    device:
+      type: http
+      scheme: bearer
+      description: Jeton `vie_dev_…` reçu à l'association. Stocké chiffré par Android Keystore.
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Même clé + même corps → réponse rejouée (`Idempotent-Replayed true`) ; autre corps → 422.
+      schema: { type: string, pattern: '^[A-Za-z0-9_.:-]{8,100}$' }
+    OfferId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9-]{1,64}$' }
+    EventId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9-]{1,64}$' }
+  responses:
+    Error:
+      description: Erreur
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          examples: [invalid_credential, invalid_device, not_found, unsafe_link, offer_closed, idempotency_key_reused, generation_invalid, profile_not_validated, profile_version_mismatch, hash_mismatch, invalid_pages, job_not_leased, push_provider_unavailable]
+        field: { type: string }
+        errors: { type: array, items: { type: object } }
+      additionalProperties: true
+
+    # ── Veille ──────────────────────────────────────────────────────────────
+    Coverage:
+      type: object
+      properties:
+        sources: { type: array, items: { type: string }, maxItems: 20 }
+        consulted: { type: integer, minimum: 0 }
+        failed: { type: array, items: { type: string }, maxItems: 20, description: Sources non consultées. }
+        found: { type: integer, minimum: 0 }
+        retained: { type: integer, minimum: 0 }
+        imported: { type: integer, minimum: 0 }
+        notes: { type: string, maxLength: 600 }
+    Provenance:
+      type: string
+      enum: [offer, apply_page, company_site, other]
+    Availability:
+      type: string
+      enum: [open, closed, expired, unverified]
+    OfferImport:
+      type: object
+      required: [source, offer]
+      description: Exemple complet dans test/fixtures/vie/offer.json. Tout texte est borné ; un lien non http(s) public est refusé (422 unsafe_link).
+      properties:
+        run_id: { type: string }
+        source:
+          type: object
+          required: [name]
+          properties:
+            name: { type: string, maxLength: 120 }
+            reference: { type: string, maxLength: 80, description: Obligatoire si aucun lien d'offre. }
+            url: { type: string, format: uri }
+            consulted_at: { type: string, format: date-time }
+        check_ok: { type: boolean, default: true, description: false = lecture ratée ; ne ferme jamais une offre. }
+        availability: { $ref: '#/components/schemas/Availability' }
+        retained: { type: boolean, default: true }
+        silent: { type: boolean, default: false, description: Création sans notification (reprise d'historique). }
+        expected_revision: { type: integer }
+        offer:
+          type: object
+          required: [title, company, country]
+          properties:
+            title: { type: string, maxLength: 200 }
+            summary_fr: { type: string, maxLength: 1200 }
+            company:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 160 }
+                url: { type: string, format: uri }
+            country: { type: string, enum: [JP, KR] }
+            city: { type: string, maxLength: 80 }
+            contract:
+              type: object
+              properties:
+                vie_verified: { type: boolean }
+                domain: { type: string }
+                job_type: { type: string }
+                remote: { type: string }
+            mission:
+              type: object
+              properties:
+                summary: { type: string, maxLength: 2000 }
+                tasks: { type: array, items: { type: string }, maxItems: 20 }
+                skills: { type: array, items: { type: string }, maxItems: 30 }
+            dates:
+              type: object
+              description: Publication, échéance et début restent DISTINCTES.
+              properties:
+                published: { type: string, format: date }
+                deadline: { type: string, format: date }
+                start: { type: string, format: date }
+            duration:
+              type: object
+              properties:
+                months: { type: integer, minimum: 1, maximum: 36 }
+                start: { type: string, format: date }
+                end: { type: string, format: date }
+            languages:
+              type: array
+              maxItems: 8
+              items:
+                type: object
+                properties:
+                  language: { type: string }
+                  level: { type: string }
+                  requirement: { type: string, enum: [mandatory, preferred] }
+            experience:
+              type: object
+              properties:
+                level: { type: string }
+                prerequisites: { type: array, items: { type: string } }
+            education:
+              type: object
+              properties:
+                level: { type: string }
+            conditions:
+              type: object
+              properties:
+                allowance: { type: string }
+                benefits: { type: array, items: { type: string } }
+                reserves: { type: string }
+            links:
+              type: object
+              properties:
+                offer: { type: string, format: uri }
+                apply: { type: string, format: uri }
+        provenance:
+          type: object
+          description: Champ (`title`, `dates.deadline`, `links.apply`…) → provenance.
+          additionalProperties: { $ref: '#/components/schemas/Provenance' }
+        evaluation:
+          type: object
+          description: Le site calcule le score (35/25/15/15/10) à partir des `match` 0..1 et du profil validé.
+          properties:
+            criteria:
+              type: object
+              properties:
+                technical: { $ref: '#/components/schemas/Criterion' }
+                missions: { $ref: '#/components/schemas/Criterion' }
+                experience: { $ref: '#/components/schemas/Criterion' }
+                languages: { $ref: '#/components/schemas/Criterion' }
+                education: { $ref: '#/components/schemas/Criterion' }
+            strengths: { type: array, items: { type: string } }
+            gaps: { type: array, items: { type: string } }
+            blocking: { type: array, items: { type: string } }
+    Criterion:
+      type: object
+      properties:
+        match: { type: number, minimum: 0, maximum: 1 }
+        evidence: { type: array, items: { type: string } }
+        gaps: { type: array, items: { type: string } }
+    OfferImportResult:
+      type: object
+      required: [offer_id, created]
+      properties:
+        offer_id: { type: string }
+        created: { type: boolean }
+        repost: { type: boolean }
+        revision: { type: integer }
+        event: { description: Événement de notification créé (false s'il n'y en a pas). }
+    Generation:
+      type: object
+      required: [profile_version, cv, letter]
+      description: |
+        Exemple complet dans test/fixtures/vie/generation.json. Chaque élément
+        renvoie par `ref` au profil validé ; aucun chiffre absent du profil ou
+        de l'offre, aucun gabarit, aucune coordonnée (le rendu les injecte).
+      properties:
+        profile_version: { type: integer }
+        cv:
+          type: object
+          required: [model_a, model_b]
+          properties:
+            model_a: { $ref: '#/components/schemas/CvPair' }
+            model_b: { $ref: '#/components/schemas/CvPair' }
+        letter:
+          type: object
+          required: [fr, en]
+          properties:
+            fr: { $ref: '#/components/schemas/Letter' }
+            en: { $ref: '#/components/schemas/Letter' }
+    CvPair:
+      type: object
+      required: [fr, en]
+      properties:
+        fr: { $ref: '#/components/schemas/Cv' }
+        en: { $ref: '#/components/schemas/Cv' }
+    Cv:
+      type: object
+      properties:
+        headline: { type: string }
+        summary: { type: string }
+        experiences:
+          type: array
+          items: { type: object, properties: { ref: { type: string }, bullets: { type: array, items: { type: string } } } }
+        education:
+          type: array
+          items: { type: object, properties: { ref: { type: string }, bullets: { type: array, items: { type: string } } } }
+        skills:
+          type: array
+          items: { type: object, properties: { group: { type: string }, items: { type: array, items: { type: string } } } }
+        interests:
+          type: array
+          items:
+            oneOf:
+              - { type: string }
+              - { type: object, properties: { ref: { type: string }, label: { type: string } } }
+    Letter:
+      type: object
+      properties:
+        subject: { type: string }
+        salutation: { type: string }
+        paragraphs: { type: array, items: { type: string } }
+        closing: { type: string }
+
+    # ── Convertisseur ───────────────────────────────────────────────────────
+    ConverterJob:
+      type: object
+      properties:
+        job_id: { type: string }
+        file_name: { type: string, description: 'Nom final du .pages (ASCII, ≤ 150).' }
+        source_sha256: { type: string }
+        source_size: { type: integer }
+        lease_until: { type: integer, description: Secondes Unix. }
+
+    # ── Mobile ──────────────────────────────────────────────────────────────
+    EventType:
+      type: string
+      enum: [new_offer, documents_ready, evening_reminder, sync, test]
+      description: Visibles new_offer, evening_reminder, test ; les autres sont silencieux. Un type inconnu est ignoré.
+    PushPayload:
+      type: object
+      description: Seul contenu d'un message FCM (données seules) et d'une entrée de relevé. Rien d'autre, jamais.
+      required: [v, event_id, type, path, created_at, expires_at]
+      additionalProperties: false
+      properties:
+        v: { type: string, const: '1' }
+        event_id: { type: string }
+        type: { $ref: '#/components/schemas/EventType' }
+        path: { type: string, pattern: '^/vie(/[A-Za-z0-9-]{1,64})?(\?filtre=(a-traiter|prets|interessantes|envoyees|archivees))?$', description: Chemin relatif du site (liste blanche), jamais une URL. }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+    EventDetail:
+      allOf:
+        - $ref: '#/components/schemas/PushPayload'
+        - type: object
+          required: [relevant, notification_tag]
+          properties:
+            relevant: { type: boolean, description: false → ne rien afficher (offre envoyée, rappel sans objet, événement expiré). }
+            reason: { type: [string, 'null'] }
+            count: { type: integer }
+            display:
+              type: [object, 'null']
+              description: Texte de la notification. Déjà générique sauf si `lockscreen_detail`. La version écran verrouillé (`publicVersion`) est fixe côté téléphone, sans titre d'offre.
+              properties:
+                title: { type: string }
+                body: { type: string }
+            lockscreen_detail: { type: boolean }
+            notification_tag: { type: string, examples: [vie_new_offer, vie_reminder_2026-12-06, vie_test] }
+    Summary:
+      type: object
+      properties:
+        server_time: { type: integer }
+        local_date: { type: string, format: date }
+        counts:
+          type: object
+          properties:
+            to_apply: { type: integer }
+            ready: { type: integer }
+            preparing: { type: integer }
+            new: { type: integer }
+        next:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              path: { type: string }
+              title: { type: string }
+              company: { type: [string, 'null'] }
+              country: { type: string, enum: [JP, KR] }
+              city: { type: [string, 'null'] }
+              deadline: { type: [string, 'null'], format: date }
+              documents: { type: string }
+              documents_ready: { type: boolean }
+              state: { type: string }
+        last_run:
+          type: [object, 'null']
+          properties:
+            status: { type: string }
+            started_at: { type: integer }
+            finished_at: { type: [integer, 'null'] }
+        reminder:
+          type: object
+          properties:
+            enabled: { type: boolean }
+            time: { type: string, pattern: '^\d{2}:\d{2}$' }
+            tz: { type: string }
+            next_at: { type: [integer, 'null'] }
+        lockscreen_detail: { type: boolean }
+        push:
+          type: object
+          properties:
+            provider: { type: string, enum: [fcm, file, none] }
+            state: { type: string }
+        paths:
+          type: object
+          properties:
+            list: { type: string }
+            to_apply: { type: string }
+            settings: { type: string }
+
+paths:
+  # ── Veille ────────────────────────────────────────────────────────────────
+  /runner/context:
+    get:
+      summary: Profil validé (sans coordonnées), préférences, originaux, offres connues
+      security: [{ runner: [] }]
+      responses:
+        '200': { description: 'contrat vie-runner/1' }
+        '401': { $ref: '#/components/responses/Error' }
+  /runner/templates/{id}/file:
+    get:
+      summary: Télécharger un original (lecture seule)
+      security: [{ runner: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: Fichier en pièce jointe }
+        '404': { $ref: '#/components/responses/Error' }
+  /runner/runs:
+    post:
+      summary: Début d'une veille
+      security: [{ runner: [] }]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { coverage: { $ref: '#/components/schemas/Coverage' }, message: { type: string } } }
+      responses:
+        '201': { description: '{ run_id }' }
+  /runner/runs/{id}:
+    patch:
+      summary: Fin d'une veille
+      security: [{ runner: [] }]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }, { name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [completed, partial, failed] }
+                coverage: { $ref: '#/components/schemas/Coverage' }
+                message: { type: string }
+      responses:
+        '200': { description: '{ run_id, status }' }
+        '404': { $ref: '#/components/responses/Error' }
+  /runner/offers:
+    post:
+      summary: Importer une offre retenue (idempotent ; notifie à la première création effective)
+      security: [{ runner: [] }]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OfferImport' }
+      responses:
+        '201': { description: Créée, content: { application/json: { schema: { $ref: '#/components/schemas/OfferImportResult' } } } }
+        '200': { description: Mise à jour ou repost, content: { application/json: { schema: { $ref: '#/components/schemas/OfferImportResult' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /runner/offers/{id}/check:
+    post:
+      summary: Résultat d'une vérification de disponibilité
+      security: [{ runner: [] }]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/OfferId' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                check_ok: { type: boolean }
+                availability: { $ref: '#/components/schemas/Availability' }
+                consulted_at: { type: string, format: date-time }
+      responses:
+        '200': { description: État enregistré }
+  /runner/profile-draft:
+    put:
+      summary: Proposer un brouillon de profil (validé par moi sur le site)
+      security: [{ runner: [] }]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data: { type: object, description: Voir test/fixtures/vie/profile.json. }
+                divergences: { type: array, items: { type: object } }
+      responses:
+        '200': { description: '{ draft_version }' }
+  /runner/offers/{id}/generations:
+    post:
+      summary: Déposer une adaptation (nouvelle version ; 18 documents mis en rendu)
+      security: [{ runner: [] }]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/OfferId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Generation' }
+      responses:
+        '201': { description: '{ generation_id, warnings }' }
+        '409': { description: 'offer_closed (envoyée ou archivée) ou profile_version_mismatch' }
+        '422': { description: 'generation_invalid + errors[]' }
+  /runner/generations/{id}:
+    get:
+      summary: État des 18 documents d'une version
+      security: [{ runner: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: '{ id, offer_id, version, status, documents[] }' }
+
+  # ── Convertisseur ─────────────────────────────────────────────────────────
+  /converter/ping:
+    get:
+      summary: Vérifie le jeton sans réserver de tâche
+      security: [{ converter: [] }]
+      responses:
+        '200': { description: '{ ok, contract: vie-converter/1 }' }
+  /converter/jobs/claim:
+    post:
+      summary: Réserver jusqu'à 10 conversions (bail de 10 min)
+      security: [{ converter: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { max: { type: integer, minimum: 1, maximum: 10, default: 4 } } }
+      responses:
+        '200':
+          description: Tâches réservées
+          content:
+            application/json:
+              schema: { type: object, properties: { jobs: { type: array, items: { $ref: '#/components/schemas/ConverterJob' } } } }
+  /converter/jobs/{id}/source:
+    get:
+      summary: Le .docx à ouvrir dans Pages (bail en cours exigé)
+      security: [{ converter: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: .docx en pièce jointe }
+        '409': { description: job_not_leased }
+  /converter/jobs/{id}/result:
+    put:
+      summary: Rendre le document .pages enregistré par Pages
+      security: [{ converter: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: X-Content-SHA256, in: header, required: true, schema: { type: string, pattern: '^[0-9a-f]{64}$' } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary, maxLength: 41943040 }
+      responses:
+        '200': { description: Accepté }
+        '422': { description: 'hash_mismatch ; invalid_pages (reason : docx_renamed, not_zip, no_index…) — compte comme un échec' }
+  /converter/jobs/{id}/fail:
+    post:
+      summary: Signaler un échec (3 échecs → Pages en échec pour ce fichier)
+      security: [{ converter: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { reason: { type: string, maxLength: 120 } } }
+      responses:
+        '200': { description: Noté }
+
+  # ── Mon Focus ─────────────────────────────────────────────────────────────
+  /mobile/pair:
+    post:
+      summary: Échanger le code court (10 min, usage unique) contre un jeton d'appareil
+      description: 10 essais / 15 min par adresse.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, examples: [ABCD-EFGH] }
+                name: { type: string, maxLength: 60 }
+                platform: { type: string, enum: [android] }
+                app_version: { type: string, maxLength: 30 }
+      responses:
+        '201':
+          description: Associé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  device_token: { type: string, description: 'vie_dev_… — affiché une fois, à stocker chiffré.' }
+                  device_id: { type: string }
+                  push: { type: object, properties: { provider: { type: string, enum: [fcm, file, none] } } }
+        '400': { description: invalid_code }
+        '429': { description: pair_rate_limited }
+  /mobile/summary:
+    get:
+      summary: Résumé pour la carte « Mes V.I.E. »
+      security: [{ device: [] }]
+      responses:
+        '200': { description: Résumé, content: { application/json: { schema: { $ref: '#/components/schemas/Summary' } } } }
+        '401': { description: 'invalid_device → effacer l''accès local' }
+  /mobile/feed:
+    get:
+      summary: Relevé des événements publiés (repli sans FCM)
+      security: [{ device: [] }]
+      parameters: [{ name: since, in: query, schema: { type: integer, description: 'server_time du relevé précédent (3 jours max).' } }]
+      responses:
+        '200':
+          description: Événements
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  server_time: { type: integer }
+                  events: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/PushPayload' } }
+  /mobile/events/{id}:
+    get:
+      summary: Revérifier un événement avant de l'afficher
+      security: [{ device: [] }]
+      parameters: [{ $ref: '#/components/parameters/EventId' }]
+      responses:
+        '200': { description: Détail, content: { application/json: { schema: { $ref: '#/components/schemas/EventDetail' } } } }
+        '404': { description: Inconnu ou fusionné dans un autre → ne rien afficher }
+  /mobile/events/{id}/ack:
+    post:
+      summary: Accusé (diagnostic)
+      security: [{ device: [] }]
+      parameters: [{ $ref: '#/components/parameters/EventId' }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [state], properties: { state: { type: string, enum: [received, displayed, opened, dismissed, stale] } } }
+      responses:
+        '200': { description: '{ ok }' }
+  /mobile/push-target:
+    put:
+      summary: Déclarer (ou retirer) la cible FCM de CET appareil
+      security: [{ device: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                provider: { type: [string, 'null'], enum: [fcm, none, null] }
+                token: { type: string, maxLength: 4096 }
+      responses:
+        '200': { description: '{ push_state }' }
+        '409': { description: 'push_provider_unavailable : le serveur n''a pas FCM → relevé seulement' }
+  /mobile/unpair:
+    post:
+      summary: Se dissocier (révoque le jeton d'appareil)
+      security: [{ device: [] }]
+      responses:
+        '200': { description: '{ ok }' }

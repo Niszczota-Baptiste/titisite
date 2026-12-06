@@ -1,0 +1,234 @@
+{
+  "profile_version": 1,
+  "cv": {
+    "model_a": {
+      "fr": {
+        "headline": "Développeuse full-stack — React et Node.js",
+        "summary": "Développeuse full-stack orientée produit, avec une première expérience au Japon, je conçois des outils web utiles aux équipes commerciales.",
+        "experiences": [
+          {
+            "ref": "exp-1",
+            "bullets": [
+              "Conception d'une application React et Node.js utilisée par 40 agences",
+              "Migration d'une base SQLite vers une API REST"
+            ]
+          },
+          {
+            "ref": "exp-2",
+            "bullets": [
+              "Outils internes en Python pour l'équipe d'Osaka"
+            ]
+          }
+        ],
+        "education": [
+          {
+            "ref": "edu-1",
+            "bullets": [
+              "Option systèmes distribués"
+            ]
+          }
+        ],
+        "skills": [
+          {
+            "group": "Langages",
+            "items": [
+              "JavaScript",
+              "TypeScript",
+              "Python",
+              "SQL"
+            ]
+          },
+          {
+            "group": "Outils",
+            "items": [
+              "React",
+              "Node.js",
+              "Express",
+              "Git"
+            ]
+          }
+        ],
+        "interests": [
+          "Photographie",
+          "Randonnée"
+        ]
+      },
+      "en": {
+        "headline": "Full-stack developer — React and Node.js",
+        "summary": "Product-minded full-stack developer with prior experience in Japan, building web tools for sales teams.",
+        "experiences": [
+          {
+            "ref": "exp-1",
+            "bullets": [
+              "Built a React and Node.js application used by 40 agencies",
+              "Migrated a SQLite database to a REST API"
+            ]
+          },
+          {
+            "ref": "exp-2",
+            "bullets": [
+              "Internal Python tools for the Osaka team"
+            ]
+          }
+        ],
+        "education": [
+          {
+            "ref": "edu-1",
+            "bullets": [
+              "Distributed systems track"
+            ]
+          }
+        ],
+        "skills": [
+          {
+            "group": "Languages",
+            "items": [
+              "JavaScript",
+              "TypeScript",
+              "Python",
+              "SQL"
+            ]
+          },
+          {
+            "group": "Tools",
+            "items": [
+              "React",
+              "Node.js",
+              "Express",
+              "Git"
+            ]
+          }
+        ],
+        "interests": [
+          {
+            "ref": "Photographie",
+            "label": "Photography"
+          },
+          {
+            "ref": "Randonnée",
+            "label": "Hiking"
+          }
+        ]
+      }
+    },
+    "model_b": {
+      "fr": {
+        "headline": "Ingénieure logiciel web",
+        "summary": "Ingénieure logiciel, je développe des API Node.js et des interfaces React.",
+        "experiences": [
+          {
+            "ref": "exp-1",
+            "bullets": [
+              "Application React et Node.js utilisée par 40 agences",
+              "Encadrement de 2 stagiaires"
+            ]
+          },
+          {
+            "ref": "exp-2",
+            "bullets": [
+              "Documentation technique bilingue français-anglais"
+            ]
+          }
+        ],
+        "education": [
+          {
+            "ref": "edu-1",
+            "bullets": []
+          }
+        ],
+        "skills": [
+          {
+            "group": "Langages",
+            "items": [
+              "JavaScript",
+              "Python",
+              "Kotlin"
+            ]
+          },
+          {
+            "group": "Outils",
+            "items": [
+              "React",
+              "Node.js",
+              "Docker"
+            ]
+          }
+        ],
+        "interests": [
+          "Photographie"
+        ]
+      },
+      "en": {
+        "headline": "Web software engineer",
+        "summary": "Software engineer building Node.js APIs and React interfaces.",
+        "experiences": [
+          {
+            "ref": "exp-1",
+            "bullets": [
+              "React and Node.js application used by 40 agencies",
+              "Mentored 2 interns"
+            ]
+          },
+          {
+            "ref": "exp-2",
+            "bullets": [
+              "Bilingual French-English technical documentation"
+            ]
+          }
+        ],
+        "education": [
+          {
+            "ref": "edu-1",
+            "bullets": []
+          }
+        ],
+        "skills": [
+          {
+            "group": "Languages",
+            "items": [
+              "JavaScript",
+              "Python",
+              "Kotlin"
+            ]
+          },
+          {
+            "group": "Tools",
+            "items": [
+              "React",
+              "Node.js",
+              "Docker"
+            ]
+          }
+        ],
+        "interests": [
+          {
+            "ref": "Photographie",
+            "label": "Photography"
+          }
+        ]
+      }
+    }
+  },
+  "letter": {
+    "fr": {
+      "subject": "Candidature au poste VIE - Software Engineer (H/F) chez Exemple Japan K.K.",
+      "salutation": "Madame, Monsieur,",
+      "paragraphs": [
+        "Votre offre VIE-224466 de Software Engineer à Tokyo a retenu toute mon attention : développer des API Node.js et maintenir une interface React correspond exactement à ce que je pratique au quotidien chez Atelier Numérique SARL.",
+        "J'y ai conçu une application React et Node.js utilisée par 40 agences, et j'ai déjà travaillé à Osaka lors d'un stage où j'ai rédigé une documentation technique bilingue.",
+        "Rejoindre Exemple Japan K.K. pour ce V.I.E. me permettrait de mettre ces compétences au service de vos équipes commerciales."
+      ],
+      "closing": "Je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées."
+    },
+    "en": {
+      "subject": "Application for VIE - Software Engineer (H/F) at Exemple Japan K.K.",
+      "salutation": "Dear Hiring Manager,",
+      "paragraphs": [
+        "Your offer VIE-224466 for a Software Engineer in Tokyo caught my attention: building Node.js APIs and maintaining a React interface is exactly what I do every day at Atelier Numérique SARL.",
+        "There, I built a React and Node.js application used by 40 agencies, and I have already worked in Osaka during an internship where I wrote bilingual technical documentation.",
+        "Joining Exemple Japan K.K. for this V.I.E. would let me bring these skills to your sales teams."
+      ],
+      "closing": "Yours faithfully,"
+    }
+  }
+}

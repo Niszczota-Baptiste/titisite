@@ -39,6 +39,7 @@
     "multer": "^2.4.0",
     "nodemailer": "^10.1.7",
     "opentype.js": "^2.0.0",
+    "pdfkit": "^0.17.2",
     "prismarine-nbt": "^2.8.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

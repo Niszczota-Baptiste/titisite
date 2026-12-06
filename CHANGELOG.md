@@ -5,6 +5,39 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [Unreleased] — mes-vie
+
+### « Mes V.I.E. » : espace privé de candidatures, et l'alerte sur le téléphone
+Module `/vie` réservé au propriétaire (`users.can_vie`, sans outrepassement
+admin). Le site **ne cherche rien et n'appelle aucun modèle** : la veille Claude
+quotidienne, externe, lui parle avec un jeton de service dédié (`vie_run_`,
+haché, révocable, limité au module, incapable de marquer une candidature
+envoyée). Détail : `docs/vie.md`, contrat `docs/vie-api.yaml`.
+
+- **Offres** importées avec leur provenance (« Non précisé » plutôt qu'une
+  valeur inventée), liens vérifiés (https, hôtes publics), score de
+  compatibilité déterministe 35/25/15/15/10, langue obligatoire bloquante.
+- **Documents** : deux modèles de CV (A/B) en français et en anglais, deux
+  lettres, rendus en DOCX et PDF puis **relus** par le site ; chaque adaptation
+  est une version immuable avec manifeste et empreintes ; téléchargement par
+  sélection (modèle, langue, format, contenu) ou en ZIP, derrière la session.
+  `.pages` seulement s'il sort d'un vrai Pages (`scripts/vie-pages-converter.mjs`
+  sur le Mac, jeton `vie_cvt_`) — un `.docx` renommé est refusé.
+- **Suivi** : seule la confirmation explicite « Candidature envoyée » arrête
+  les rappels ; archivage, intérêt, notes.
+- **Notifications** : outbox `vie_events` (émis après commit, dédoublonné,
+  fenêtre de regroupement), import de migration silencieux, rappel du soir une
+  fois par date locale (20:00 Europe/Paris par défaut, fenêtre de 2 h, recompté
+  avant envoi, robuste aux changements d'heure et aux redémarrages). Charge
+  push minimale `{v, event_id, type, path, created_at, expires_at}`.
+- **Mon Focus** (dépôt AndroidApp, contrat `titisite-vie--mon-focus`) :
+  association par code court depuis la session web, jeton d'appareil
+  `vie_dev_` révocable, FCM facultatif (clé de service seulement sur le
+  serveur) et flux de relevé de repli, revérification de chaque événement.
+- Confidentialité : fichiers sous `uploads/vie/`, servis en pièce jointe
+  derrière la garde, `Cache-Control: private, no-store`, exclus des analytics,
+  du service worker et de `robots.txt`.
+
 ## [Unreleased] — mon-atelier
 
 ### « Mon Atelier » : l'atelier d'auteur sur le téléphone, et la musique

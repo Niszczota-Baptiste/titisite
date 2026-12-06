@@ -13,7 +13,8 @@ export function usePageTracking() {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    if (pathname.startsWith('/admin') || pathname.startsWith('/project') || pathname.startsWith('/playlist') || pathname.startsWith('/auteur')) {
+    if (pathname.startsWith('/admin') || pathname.startsWith('/project') || pathname.startsWith('/playlist') || pathname.startsWith('/auteur')
+      || pathname === '/vie' || pathname.startsWith('/vie/')) {
       return undefined;
     }
 

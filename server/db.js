@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { migrateAuthor } from './author/schema.js';
 import { migratePlaylist } from './playlist/store.js';
+import { migrateVie } from './vie/schema.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Exporté : la page « Serveur » du dashboard mesure la taille du fichier (et
@@ -2192,6 +2193,8 @@ export function migrate() {
   migrateAuthor(db, ensureColumn);
   // Additive migration, same database and backup/rollback path as the rest of the site.
   migratePlaylist(db);
+  // Mes V.I.E. — espace privé du propriétaire (server/vie/schema.js).
+  migrateVie(db, ensureColumn);
 }
 
 // Rattache à leur item unique les résultats de butin saisis en référence texte

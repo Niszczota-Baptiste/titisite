@@ -1,0 +1,26 @@
+{
+  "identity": { "first_name": "Camille", "last_name": "Exemple", "headline_fr": "Ingénieure logiciel", "headline_en": "Software engineer" },
+  "contact": { "email": "camille@example.org", "phone": "+33 6 00 00 00 00", "city": "Lyon", "links": [{ "label": "GitHub", "url": "https://github.com/exemple" }] },
+  "experiences": [
+    { "id": "exp-1", "employer": "Atelier Numérique SARL", "title_fr": "Développeuse full-stack", "title_en": "Full-stack developer", "start": "2023-09", "end": null, "location": "Lyon",
+      "facts": ["Application React et Node.js utilisée par 40 agences", "Migration d'une base SQLite vers une API REST", "Encadrement de 2 stagiaires"] },
+    { "id": "exp-2", "employer": "Studio Kobo", "title_fr": "Stagiaire développement", "title_en": "Software development intern", "start": "2022-02", "end": "2022-08", "location": "Osaka",
+      "facts": ["Outils internes en Python", "Documentation technique bilingue français-anglais"] }
+  ],
+  "education": [
+    { "id": "edu-1", "school": "École d'ingénieurs Exemple", "degree_fr": "Diplôme d'ingénieur en informatique", "degree_en": "Master of Engineering in Computer Science", "start": "2019", "end": "2023", "facts": ["Option systèmes distribués"] }
+  ],
+  "skills": [
+    { "group": "Langages", "items": ["JavaScript", "TypeScript", "Python", "SQL", "Kotlin"] },
+    { "group": "Outils", "items": ["React", "Node.js", "Express", "Git", "Docker"] }
+  ],
+  "languages": [
+    { "code": "fr", "label_fr": "Français", "label_en": "French", "level": "natif" },
+    { "code": "en", "label_fr": "Anglais", "label_en": "English", "level": "C1", "evidence": "TOEIC 950" },
+    { "code": "ja", "label_fr": "Japonais", "label_en": "Japanese", "level": "A1", "evidence": "débutant" },
+    { "code": "ko", "label_fr": "Coréen", "label_en": "Korean", "level": "A1", "evidence": "débutant" }
+  ],
+  "certifications": [{ "name": "TOEIC", "score": "950", "date": "2024-05" }],
+  "interests": ["Photographie", "Randonnée"],
+  "forbidden_terms": ["Ancienne Boîte SAS"]
+}

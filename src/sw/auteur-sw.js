@@ -168,6 +168,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Mes V.I.E. : jamais servi ni copié par un service worker (hors portée de
+  // toute façon ; la garde le dit explicitement).
+  if (url.pathname === '/vie' || url.pathname.startsWith('/vie/') || url.pathname.startsWith('/api/vie/')) return;
   if (req.mode === 'navigate') { event.respondWith(navigation(req)); return; }
   if (url.pathname.startsWith('/assets/')) { event.respondWith(asset(req)); return; }
   if (url.pathname.startsWith('/api/author/media/')) { event.respondWith(media(req)); return; }
