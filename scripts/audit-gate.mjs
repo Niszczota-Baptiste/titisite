@@ -20,22 +20,10 @@ import { execFileSync } from 'node:child_process';
 // `id`      : identifiant GHSA de l'avis.
 // `reason`  : pourquoi le code vulnérable n'est pas atteignable ICI.
 // `review`  : date (UTC) après laquelle l'exemption expire et la CI re-échoue.
-const ALLOWLIST = [
-  {
-    id: 'GHSA-qwww-vcr4-c8h2',
-    packages: ['react-router', 'react-router-dom'],
-    reason:
-      "Contournement CSRF du « RSC Mode » de React Router : la faille est dans le "
-      + "traitement serveur des server actions (@react-router/rsc). Cette appli est une "
-      + "SPA 100 % client — <BrowserRouter> + <Routes> déclaratifs, aucun data router, "
-      + "aucun loader/action, aucun paquet @react-router/* installé, aucun rendu serveur. "
-      + "Le code vulnérable n'est jamais chargé. Le seul correctif proposé par npm est un "
-      + "downgrade en 7.11.0 (régression) ; la ligne réellement corrigée est la v8, où "
-      + "react-router-dom a fusionné dans react-router — une migration majeure sans "
-      + "rapport avec le risque réel.",
-    review: '2026-11-01',
-  },
-];
+// Vide aujourd'hui : GHSA-qwww-vcr4-c8h2 (react-router, RSC Mode) a été corrigé
+// sur la ligne 7.x — l'arbre installé (7.18.7) ne le remonte plus, l'exemption
+// a donc sauté au lieu d'être repoussée.
+const ALLOWLIST = [];
 
 const levelArg = process.argv.find((a) => a.startsWith('--level='));
 const LEVEL = levelArg ? levelArg.split('=')[1] : 'high';
@@ -106,6 +94,13 @@ for (const f of findings) {
   else blocking.push(f);
 }
 
+// Une exemption qui ne couvre plus rien est un reste : on le signale pour
+// qu'elle soit retirée avant de pouvoir, un jour, masquer un nouvel avis.
+for (const e of ALLOWLIST) {
+  if (e.review >= today && !exempt.some((x) => x.entry === e)) {
+    console.log(`ℹ️  exemption sans objet : ${e.id} — l'avis n'est plus remonté, la retirer.`);
+  }
+}
 for (const e of exempt) {
   console.log(`⚠️  toléré  ${e.severity.padEnd(8)} ${e.package} — ${e.id} (revue ${e.entry.review})`);
 }

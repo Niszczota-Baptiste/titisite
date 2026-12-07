@@ -184,10 +184,11 @@ Passé en revue sans trouver de faille exploitable :
 
 Aucun n'est bloquant ; ils sont classés par rapport valeur/effort.
 
-1. **GHSA-qwww-vcr4-c8h2 (react-router)** — non atteignable ici (cf. V1), exempté
-   jusqu'au **2026-11-01**. À réévaluer à cette date : si `react-router-dom` 7.x
-   reçoit un correctif rétroporté, l'exemption saute ; sinon, décider
-   consciemment de la repousser ou de migrer en v8.
+1. **GHSA-qwww-vcr4-c8h2 (react-router)** — ~~exempté jusqu'au 2026-11-01~~.
+   Réévalué le 2026-12-07 : le correctif a été rétroporté sur la ligne 7.x et
+   l'arbre installé (7.18.7) ne remonte plus l'avis. L'exemption a été
+   **retirée** de `scripts/audit-gate.mjs`, qui ne tolère plus rien ; il
+   signale désormais toute exemption devenue sans objet.
 2. **Jetons secrets stockés en clair** (`ical_token`, `cockpit_token`,
    `blueprint_shares.token`, `minecraft_blueprints.share_token`). Un accès en
    lecture à la base (sauvegarde égarée) donne des capacités directement

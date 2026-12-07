@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,7 +13,9 @@ import jwt from 'jsonwebtoken';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hardening-'));
 process.env.DB_PATH = path.join(dir, 'data.sqlite');
-process.env.JWT_SECRET = 'hardening-test-secret-0123456789abcdef';
+// Tiré à chaque exécution : aucune chaîne qu'un détecteur de secrets prendrait
+// pour une vraie clé, et aucun secret de test figé dans le dépôt.
+process.env.JWT_SECRET = crypto.randomBytes(32).toString('hex');
 
 await import('../server/asyncErrors.js');
 const { db, migrate } = await import('../server/db.js');
@@ -69,7 +72,7 @@ describe('/logout et la liste de révocation', () => {
 
   it('un jeton forgé ou expiré n\'écrit rien', () => {
     const before0 = count();
-    const forged = jwt.sign({ sub: 1 }, 'not-the-site-secret', { algorithm: 'HS256', expiresIn: '3650d', jwtid: 'forged-jti' });
+    const forged = jwt.sign({ sub: 1 }, crypto.randomBytes(32).toString('hex'), { algorithm: 'HS256', expiresIn: '3650d', jwtid: 'forged-jti' });
     revokeRequestToken(req(forged));
     const unsigned = `${Buffer.from('{"alg":"none"}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: 1, jti: 'x', exp: 4102444800 })).toString('base64url')}.`;
     revokeRequestToken(req(unsigned));
