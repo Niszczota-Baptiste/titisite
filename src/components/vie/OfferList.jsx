@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import {
-  AVAILABILITY, Badge, Btn, COUNTRY, MUTED, Notice, OK, STATE, WARN, daysUntil, errText, fmtDate, fmtTs, isMuted, reviewReason,
+  AVAILABILITY, Badge, Btn, COUNTRY, MUTED, Notice, OK, STATE, ScoreRing, WARN, daysUntil, errText, fmtDate, fmtTs, isMuted,
+  reviewReason, scoreRef, toneOf,
 } from './ui';
 import { VieStats } from './VieStats';
 
@@ -77,31 +78,43 @@ function OfferCard({ o, onChange }) {
   const left = daysUntil(o.dates?.deadline);
   const urgent = !muted && left !== null && left >= 0 && left <= 7;
   const stateLabel = !o.retained && o.tracking?.state === 'new' ? 'Non retenue' : st.label;
+  const fit = toneOf(scoreRef(o.score));
+  const facts = [
+    o.duration?.months ? `${o.duration.months} mois` : null,
+    o.dates?.start ? `début ${fmtDate(o.dates.start)}` : null,
+  ].filter(Boolean);
   return (
-    <article className="vie-panel" style={{ display: 'flex', flexDirection: 'column', gap: 8, ...(muted ? { opacity: 0.78, background: 'rgba(14,9,28,0.4)' } : {}) }}>
-      <div className="vie-row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <h2 className="vie-h2" style={{ margin: 0, fontSize: 16 }}>
-          <Link to={`/vie/${o.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{o.title}</Link>
-        </h2>
-        {o.tracking?.favorite && <span aria-label="Favori" title="Favori" style={{ color: tone(WARN) }}>★</span>}
+    <article className="vie-panel" style={{ display: 'flex', flexDirection: 'column', gap: 10, ...(muted ? { opacity: 0.78, background: 'rgba(14,9,28,0.4)' } : {}) }}>
+      <div className="vie-card-head">
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="vie-kicker">{COUNTRY[o.country] || o.country} · {o.city || 'ville non précisée'}</div>
+          <h2 className="vie-h2" style={{ margin: '3px 0 2px', fontSize: 16, lineHeight: 1.3 }}>
+            <Link to={`/vie/${o.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{o.title}</Link>
+            {o.tracking?.favorite && <span aria-label="Favori" title="Favori" style={{ color: tone(WARN), marginLeft: 6 }}>★</span>}
+          </h2>
+          <div className="vie-small" style={{ color: 'rgba(232,228,248,0.85)' }}>{o.company?.name}</div>
+        </div>
+        <Link to={`/vie/${o.id}#score`} style={{ textDecoration: 'none', textAlign: 'center' }} title={`Compatibilité : ${fit.label.toLowerCase()}`}>
+          <ScoreRing score={o.score} size="sm" muted={muted} />
+        </Link>
       </div>
-      <div className="vie-small">{o.company?.name} · {o.city || 'Ville non précisée'}, {COUNTRY[o.country] || o.country}</div>
       <div className="vie-row">
         <Badge color={tone(st.color)}>{stateLabel}</Badge>
         <Badge color={tone(av.color)}>{av.label}</Badge>
-        <Badge color={muted || !o.score?.blocking?.length ? MUTED : WARN} title="Compatibilité avec le profil validé">
-          {o.score?.label || '—'}{o.score?.blocking?.length ? ' · bloquant' : ''}
-        </Badge>
+        {o.score?.blocking?.length > 0 && <Badge color={tone(WARN)}>Bloquant</Badge>}
       </div>
       {!o.retained && o.tracking?.state === 'new' && <div className="vie-small vie-muted">{reviewReason(o)}</div>}
       <div className="vie-small vie-muted">
-        Échéance : <span style={{ color: urgent ? WARN : undefined }}>{o.dates?.deadline ? `${fmtDate(o.dates.deadline)}${left !== null && left >= 0 ? ` (J-${left})` : ''}` : 'Non précisée'}</span>
-        {o.reference ? ` · Réf. ${o.reference}` : ''}
+        Échéance : <span style={{ color: urgent ? WARN : undefined, fontWeight: urgent ? 600 : undefined }}>{o.dates?.deadline ? `${fmtDate(o.dates.deadline)}${left !== null && left >= 0 ? ` (J-${left})` : ''}` : 'non précisée'}</span>
+        {facts.length ? ` · ${facts.join(' · ')}` : ''}
       </div>
       {o.tracking?.applied_at && <div className="vie-small vie-muted">CV envoyé le {fmtTs(o.tracking.applied_at, { time: false })}</div>}
       {!muted && <div className="vie-small" style={{ color: o.documents?.state === 'ready' ? OK : MUTED }}>{o.documents?.label}</div>}
       <QuickActions o={o} onChange={onChange} />
-      <div><Link to={`/vie/${o.id}`} className="vie-small">Ouvrir le dossier →</Link></div>
+      <div className="vie-small" style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+        <Link to={`/vie/${o.id}`}>Ouvrir le dossier →</Link>
+        {o.reference && <span className="vie-muted">Réf. {o.reference}</span>}
+      </div>
     </article>
   );
 }
@@ -111,6 +124,7 @@ export function OfferList() {
   const asked = ALIASES[params.get('filtre')] || params.get('filtre');
   const filter = FILTERS.some(([k]) => k === asked) ? asked : 'a-traiter';
   const country = ['JP', 'KR'].includes(params.get('pays')) ? params.get('pays') : '';
+  const bestFirst = params.get('tri') === 'compatibilite';
   const [q, setQ] = useState(params.get('q') || '');
   const [ov, setOv] = useState(null);
   const [offers, setOffers] = useState(null);
@@ -142,6 +156,14 @@ export function OfferList() {
     const t = setTimeout(() => { if ((params.get('q') || '') !== q) setParam('q', q.trim()); }, 300);
     return () => clearTimeout(t);
   }, [q]); // seule la saisie relance la recherche
+
+  // Tri par compatibilité : le serveur rend l'ordre par échéance, on ne fait
+  // que réordonner ce qui est affiché (une fourchette compte pour son milieu).
+  const byFit = useCallback((list) => (bestFirst && list
+    ? [...list].sort((a, b) => (scoreRef(b.score) ?? -1) - (scoreRef(a.score) ?? -1))
+    : list), [bestFirst]);
+  const shown = useMemo(() => byFit(offers), [byFit, offers]);
+  const shownReview = useMemo(() => byFit(review), [byFit, review]);
 
   const c = ov?.counts;
   const headline = useMemo(() => {
@@ -189,6 +211,13 @@ export function OfferList() {
               <input className="vie-input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Poste, entreprise, ville, référence" />
             </label>
             <label className="vie-field" style={{ flex: '0 1 160px' }}>
+              <span>Trier par</span>
+              <select className="vie-select" value={bestFirst ? 'compatibilite' : ''} onChange={(e) => setParam('tri', e.target.value)}>
+                <option value="">Échéance</option>
+                <option value="compatibilite">Compatibilité</option>
+              </select>
+            </label>
+            <label className="vie-field" style={{ flex: '0 1 160px' }}>
               <span>Pays</span>
               <select className="vie-select" value={country} onChange={(e) => setParam('pays', e.target.value)}>
                 <option value="">Japon et Corée</option>
@@ -201,16 +230,16 @@ export function OfferList() {
           {error && <Notice tone="bad" role="alert">{error}</Notice>}
           {offers && !offers.length && <p className="vie-muted" style={{ textAlign: 'center', padding: 24 }}>Aucune offre dans cette vue.</p>}
           <div className="vie-cards">
-            {(offers || []).map((o) => <OfferCard key={o.id} o={o} onChange={load} />)}
+            {(shown || []).map((o) => <OfferCard key={o.id} o={o} onChange={load} />)}
           </div>
-          {review && review.length > 0 && (
+          {shownReview && shownReview.length > 0 && (
             <section aria-labelledby="vie-review-h" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 }}>
-              <h2 id="vie-review-h" className="vie-h2" style={{ margin: 0, color: MUTED }}>À examiner — non retenues par la veille ({review.length})</h2>
+              <h2 id="vie-review-h" className="vie-h2" style={{ margin: 0, color: MUTED }}>À examiner — non retenues par la veille ({shownReview.length})</h2>
               <p className="vie-small vie-muted" style={{ margin: 0 }}>
                 Toutes les autres offres trouvées au Japon et en Corée. « Intéressante » la fait passer dans À traiter (la veille préparera son dossier) ; « Pas intéressante » l&apos;écarte.
               </p>
               <div className="vie-cards">
-                {review.map((o) => <OfferCard key={o.id} o={o} onChange={load} />)}
+                {shownReview.map((o) => <OfferCard key={o.id} o={o} onChange={load} />)}
               </div>
             </section>
           )}

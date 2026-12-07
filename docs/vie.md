@@ -176,6 +176,19 @@ Règles de l'import :
   `evaluation.criteria` et du profil validé. Une langue obligatoire au-dessus
   du niveau déclaré est **bloquante** ; « débutant » n'est jamais un niveau
   professionnel. L'éligibilité V.I.E. est vérifiée à part.
+- Niveaux de langue (`score.js#parseLevel`) : un niveau CECRL écrit fait foi.
+  Sinon un examen (TOEIC, JLPT, TOPIK) est un **plancher** : côté profil, le
+  niveau déclaré l'emporte s'il est plus haut (« courant (TOEIC 940) » = C1),
+  côté offre on retient le seuil le plus bas des deux. La ligne « Langues » du
+  détail dit ce qui est demandé et ce que le profil démontre.
+- Le score est **recalculé à chaque lecture** depuis l'évaluation stockée,
+  l'offre et le profil validé du jour (la colonne `score` n'est qu'une trace de
+  l'import) : valider une nouvelle version du profil met à jour toutes les
+  offres déjà importées.
+- Affichage : anneau coloré par palier (≥ 75 très compatible, ≥ 60
+  compatible, ≥ 45 partiel, sinon peu compatible ; une fourchette se lit à son
+  milieu), une barre par critère, tri « Compatibilité » dans la liste. Une
+  offre non retenue ou écartée reste grise, chiffre compris en blanc.
 
 Règles de l'adaptation (refus `422` avec la liste des erreurs) :
 

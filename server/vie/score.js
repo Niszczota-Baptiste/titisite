@@ -35,14 +35,31 @@ export function langCode(raw) {
 
 // Niveau 0..6 (A1=1 … C2=6) depuis CECRL, JLPT, TOPIK, TOEIC ou des mots.
 // null = non déterminable (jamais deviné).
-export function parseLevel(raw) {
+//
+// Un niveau CECRL écrit en toutes lettres (« B2 ») fait foi. Sinon, une même
+// mention peut porter un examen ET un mot — « courant (TOEIC 940) ». Un examen
+// ne mesure qu'une partie des compétences (le TOEIC : compréhension écrite et
+// orale) : c'est un PLANCHER. Côté profil (`candidate`, le défaut), le niveau
+// déclaré et validé par le propriétaire l'emporte donc sur le plancher s'il est
+// plus haut : « courant (TOEIC 940) » vaut C1, pas B2. Côté offre
+// (`requirement`), on retient le seuil le plus bas des deux : « TOEIC 785,
+// courant » est satisfait par un B2 mesuré.
+export function parseLevel(raw, { as = 'candidate' } = {}) {
   if (raw === null || raw === undefined) return null;
-  const s = String(raw).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
-  let m = /\b([abc])\s?([12])\b/.exec(s);
-  if (m) return { a: 0, b: 2, c: 4 }[m[1]] + Number(m[2]);
-  m = /\bjlpt\s*n?\s*([1-5])\b|\bn([1-5])\b/.exec(s);
+  const s = String(raw).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').slice(0, 120);
+  const cefr = /\b([abc])\s?([12])\b/.exec(s);
+  if (cefr) return { a: 0, b: 2, c: 4 }[cefr[1]] + Number(cefr[2]);
+  const exam = examLevel(s);
+  const word = wordLevel(s);
+  if (exam === null) return word;
+  if (word === null) return exam;
+  return as === 'requirement' ? Math.min(exam, word) : Math.max(exam, word);
+}
+
+function examLevel(s) {
+  let m = /\bjlpt\s*n?\s*([1-5])\b|\bn([1-5])\b/.exec(s);
   if (m) return 6 - Number(m[1] || m[2]);
-  m = /\btopik\s*(?:i{1,2}\s*)?(?:niveau|level)?\s*([1-6])\b/.exec(s); // eslint-disable-line security/detect-unsafe-regex -- entrée bornée (niveau de langue, 80 car.)
+  m = /\btopik\s*(?:i{1,2}\s*)?(?:niveau|level)?\s*([1-6])\b/.exec(s); // eslint-disable-line security/detect-unsafe-regex -- entrée bornée (niveau de langue, 120 car.)
   if (m) return Number(m[1]);
   m = /\btoeic\D{0,12}(\d{3})\b/.exec(s);
   if (m) {
@@ -53,6 +70,10 @@ export function parseLevel(raw) {
     if (t >= 225) return 2;
     return 1;
   }
+  return null;
+}
+
+function wordLevel(s) {
   if (/(natif|native|maternel|bilingue|bilingual)/.test(s)) return 6;
   if (/(courant|fluent|professionnel|professional|business|avance|advanced|operationnel|full working)/.test(s)) return 5;
   if (/(intermediaire|intermediate|conversation)/.test(s)) return 3;
@@ -62,10 +83,10 @@ export function parseLevel(raw) {
 
 export const LEVEL_NAMES = ['aucun', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
-function profileLevel(profile, code) {
+function profileLanguage(profile, code) {
   const l = (profile?.languages || []).find((x) => langCode(x.code || x.language || x.label) === code);
-  if (!l) return null;
-  return parseLevel(l.level);
+  if (!l) return { level: null, text: null };
+  return { level: parseLevel(l.level), text: typeof l.level === 'string' ? l.level.slice(0, 80) : null };
 }
 
 // Exigences linguistiques de l'offre comparées au profil validé.
@@ -74,9 +95,10 @@ export function languageAssessment(offerLanguages, profile) {
   const blocking = [];
   for (const req of offerLanguages || []) {
     const code = langCode(req.language);
-    const required = parseLevel(req.level);
+    const required = parseLevel(req.level, { as: 'requirement' });
     const mandatory = req.requirement === 'mandatory';
-    const candidate = code ? profileLevel(profile, code) : null;
+    const mine = code ? profileLanguage(profile, code) : { level: null, text: null };
+    const candidate = mine.level;
     let met = null;
     if (candidate === null) met = profile ? false : null;
     else if (required !== null) met = candidate >= required;
@@ -84,7 +106,7 @@ export function languageAssessment(offerLanguages, profile) {
     const ratio = candidate === null ? 0 : (required ? Math.min(1, candidate / required) : (met === true ? 1 : null));
     const label = LANG_LABELS[code] || req.language || 'Langue';
     const row = { language: code || req.language, label, required: req.level || null, required_level: required,
-      candidate_level: candidate, mandatory, met, ratio };
+      candidate: mine.text, candidate_level: candidate, mandatory, met, ratio };
     rows.push(row);
     if (mandatory && profile && met !== true) {
       const reqTxt = req.level ? ` (${req.level})` : '';
@@ -103,6 +125,21 @@ export function languageAssessment(offerLanguages, profile) {
   return { rows, blocking, match: den ? num / den : null };
 }
 
+// Justification du critère « Langues », écrite depuis le calcul lui-même : ce
+// que l'offre demande, ce que le profil démontre.
+function languageEvidence(rows) {
+  const lvl = (n) => (n === null || n === undefined ? null : LEVEL_NAMES[n]); // eslint-disable-line security/detect-object-injection -- entier 0..6
+  const evidence = []; const gaps = [];
+  for (const r of rows) {
+    const asked = lvl(r.required_level) || r.required || 'niveau non précisé';
+    const mine = lvl(r.candidate_level);
+    const said = r.candidate && r.candidate.trim().toUpperCase() !== mine ? ` : ${r.candidate}` : '';
+    const line = `${r.label} : ${asked} demandé — ${mine ? `profil ${mine}${said}` : 'absent du profil'}`;
+    (r.met === false ? gaps : evidence).push(line);
+  }
+  return { evidence, gaps };
+}
+
 const clamp01 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : null);
 const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim().slice(0, 300)).slice(0, 12) : []);
 
@@ -112,11 +149,20 @@ export function computeScore({ evaluation, offer, profile }) {
   const breakdown = Object.entries(WEIGHTS).map(([key, weight]) => {
     const c = crit[key] || {}; // eslint-disable-line security/detect-object-injection -- clés de WEIGHTS
     let match = clamp01(c.match);
-    if (key === 'languages' && langs.match !== null) match = langs.match;
+    let evidence = list(c.evidence);
+    let gaps = list(c.gaps);
+    if (key === 'languages' && langs.match !== null) {
+      // Le calcul des langues est fait ici : sa justification aussi, sinon la
+      // ligne dirait « 12 / 15 » sans dire pourquoi.
+      match = langs.match;
+      const own = languageEvidence(langs.rows);
+      evidence = own.evidence;
+      gaps = own.gaps;
+    }
     return {
       criterion: key, label: CRITERIA_LABELS[key], weight, match, // eslint-disable-line security/detect-object-injection
       points: match === null ? null : Math.round(match * weight * 10) / 10,
-      evidence: list(c.evidence), gaps: list(c.gaps),
+      evidence, gaps,
     };
   });
   const known = breakdown.filter((b) => b.points !== null).reduce((s, b) => s + b.points, 0);

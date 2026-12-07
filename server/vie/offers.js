@@ -125,8 +125,14 @@ function isNotifiable(retained, availability) {
 // Import d'UNE offre. Idempotent : même clé de source (ou repost reconnu à son
 // empreinte) → mise à jour, jamais une seconde offre ni une seconde alerte. Le
 // suivi de candidature (vie_tracking) n'est JAMAIS modifié ici.
+// Profil tel que le score l'attend : les faits validés + leur version.
+export function scoringProfile(ownerId) {
+  const p = validatedProfile(ownerId);
+  return p ? { ...p.data, version: p.version } : null;
+}
+
 export function importOffer(ownerId, input, { runId = null } = {}) {
-  const profile = validatedProfile(ownerId);
+  const profile = scoringProfile(ownerId);
   const settings = getSettings(ownerId);
   const now = nowSec();
   return db.transaction(() => {
@@ -145,7 +151,7 @@ export function importOffer(ownerId, input, { runId = null } = {}) {
       }
     }
     const record = { ...input.data, source: { name: input.source.name, url: input.source.url }, provenance: input.provenance };
-    const score = computeScore({ evaluation: input.evaluation, offer: input.data, profile: profile ? { ...profile.data, version: profile.version } : null });
+    const score = computeScore({ evaluation: input.evaluation, offer: input.data, profile });
 
     if (existing) {
       if (input.expectedRevision !== null && input.expectedRevision !== existing.revision) {
@@ -224,10 +230,18 @@ export function docSummary(offerId) {
   return { state, label, generation_id: gen.id, version: gen.version, ready, total: base.length, pages: pagesState, pages_ready: pagesReady };
 }
 
-export function offerView(row, localDate, { full = false } = {}) {
+// Le score est RECALCULÉ à chaque lecture depuis l'évaluation stockée, l'offre
+// et le profil validé d'aujourd'hui : la colonne `score` n'est qu'une trace de
+// l'import. Sans ça, valider une nouvelle version du profil, ou corriger la
+// lecture d'un niveau de langue, laisserait toutes les offres déjà importées
+// sur l'ancien calcul. computeScore est pur et ne coûte rien.
+export function offerView(row, localDate, { full = false, profile } = {}) {
   const data = parseJson(row.data, {});
   const t = db.prepare(`SELECT * FROM vie_tracking WHERE offer_id = ?`).get(row.id);
-  const score = parseJson(row.score, {});
+  const evaluation = parseJson(row.evaluation, null);
+  const score = evaluation
+    ? computeScore({ evaluation, offer: data, profile: profile === undefined ? scoringProfile(row.owner_id) : profile })
+    : parseJson(row.score, {});
   const view = {
     id: row.id, revision: row.revision, retained: !!row.retained,
     availability: effectiveAvailability(row, data, localDate), availability_source: row.availability,
@@ -235,7 +249,7 @@ export function offerView(row, localDate, { full = false } = {}) {
     created_at: row.created_at, updated_at: row.updated_at,
     title: data.title, company: data.company, country: data.country, city: data.city,
     contract: data.contract, duration: data.duration, dates: data.dates, reference: data.reference, links: data.links,
-    score: { label: score.label, min: score.min, max: score.max, value: score.value, blocking: score.blocking || [], basis: score.basis },
+    score: { label: score.label, min: score.min, max: score.max, value: score.value, blocking: score.blocking || [], basis: score.basis, profile_version: score.profile_version ?? null },
     documents: docSummary(row.id),
     tracking: trackingOut(t),
   };
@@ -299,7 +313,8 @@ export function listOffers(ownerId, { filter = 'a-traiter', country, q } = {}) {
     }[filter] || '1 = 1';
     rows = db.prepare(`SELECT o.* FROM vie_offers o JOIN vie_tracking t ON t.offer_id = o.id WHERE o.owner_id = ? AND ${where}`).all(ownerId);
   }
-  let views = rows.map((r) => offerView(r, localDate));
+  const profile = scoringProfile(ownerId);
+  let views = rows.map((r) => offerView(r, localDate, { profile }));
   if (filter === 'prets') views = views.filter((v) => v.documents.state === 'ready');
   if (country === 'JP' || country === 'KR') views = views.filter((v) => v.country === country);
   const fold = (x) => String(x || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
@@ -323,7 +338,8 @@ export function getOfferRow(ownerId, id) {
 export function overview(ownerId) {
   const settings = getSettings(ownerId);
   const localDate = localDateIn(settings.reminder_tz);
-  const pending = pendingRows(ownerId, localDate).map((r) => offerView(r, localDate));
+  const profile = scoringProfile(ownerId);
+  const pending = pendingRows(ownerId, localDate).map((r) => offerView(r, localDate, { profile }));
   const counts = db.prepare(`
     SELECT
       SUM(CASE WHEN t.state IN (${OUTCOMES_SQL}) THEN 1 ELSE 0 END) AS applied,

@@ -56,6 +56,37 @@ export const VIE_CSS = `
 .vie-sticky { position: sticky; bottom: 0; background: linear-gradient(transparent, #050511 30%); padding-top: 14px; }
 .vie-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .vie-code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: rgba(0,0,0,0.35); border: 1px solid ${LINE}; border-radius: 8px; padding: 10px; overflow-wrap: anywhere; user-select: all; }
+.vie-root a.vie-btn { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; }
+.vie-root a.vie-btn-primary { color: #08051a; }
+.vie-root a.vie-btn-ghost { color: rgba(232,228,248,0.9); }
+.vie-kicker { font-size: 11.5px; letter-spacing: 1px; text-transform: uppercase; color: ${MUTED}; font-weight: 600; }
+.vie-chip { display: inline-block; padding: 3px 9px; border-radius: 999px; background: rgba(${ACC_RGB},0.08); border: 1px solid rgba(${ACC_RGB},0.22); font-size: 12.5px; line-height: 1.4; }
+.vie-ring { position: relative; flex: 0 0 auto; }
+.vie-ring svg { display: block; transform: rotate(-90deg); }
+.vie-ring-txt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; line-height: 1; }
+.vie-ring-txt strong { font-weight: 700; letter-spacing: -0.5px; white-space: nowrap; }
+.vie-ring-txt span { font-size: 11px; color: ${MUTED}; margin-top: 3px; }
+.vie-meter { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.07); overflow: hidden; }
+.vie-meter > span { display: block; height: 100%; border-radius: inherit; }
+.vie-meter-unknown { background: repeating-linear-gradient(45deg, rgba(255,255,255,0.08) 0 5px, transparent 5px 10px); }
+.vie-crit { display: grid; gap: 6px; padding: 11px 0; border-bottom: 1px solid rgba(80,50,130,0.18); }
+.vie-crit:last-child { border-bottom: none; }
+.vie-crit-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.vie-crit-pts { font-family: 'Space Grotesk', sans-serif; font-weight: 700; white-space: nowrap; }
+.vie-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; }
+.vie-hero > .vie-full { grid-column: 1 / -1; }
+.vie-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0; padding-top: 14px; border-top: 1px solid ${LINE}; }
+.vie-facts dt { font-size: 10.5px; letter-spacing: 0.9px; text-transform: uppercase; color: ${MUTED}; font-weight: 600; margin-bottom: 3px; }
+.vie-facts dd { margin: 0; font-size: 14.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.vie-card-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.vie-lang { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid rgba(80,50,130,0.18); }
+.vie-lang:last-child { border-bottom: none; padding-bottom: 0; }
+.vie-lang:first-child { padding-top: 0; }
+.vie-two { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 720px) {
+  .vie-facts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .vie-two { grid-template-columns: 1fr 1fr; }
+}
 @media (min-width: 720px) {
   .vie-wrap { padding: 28px 24px 80px; }
   .vie-grid2 { grid-template-columns: 1fr 1fr; }
@@ -93,6 +124,58 @@ export function Notice({ tone = 'info', children, role }) {
   const colors = { info: ['rgba(201,168,232,0.08)', 'rgba(201,168,232,0.35)', TEXT], ok: ['rgba(143,227,176,0.08)', 'rgba(143,227,176,0.4)', OK], warn: ['rgba(243,199,122,0.08)', 'rgba(243,199,122,0.4)', WARN], bad: ['rgba(255,100,120,0.08)', 'rgba(255,100,120,0.35)', BAD] };
   const [bg, border, color] = colors[tone] || colors.info;
   return <div role={role} style={{ background: bg, border: `1px solid ${border}`, color, borderRadius: 8, padding: '10px 12px', fontSize: 13.5, lineHeight: 1.45 }}>{children}</div>;
+}
+
+// ── Compatibilité ───────────────────────────────────────────────────────────
+// Un score est une fourchette tant qu'un critère n'est pas évalué : sa couleur
+// se lit au milieu de la fourchette, l'anneau montre le sûr (plein) et le
+// possible (pâle).
+export function scoreRef(s) {
+  if (!s || !Number.isFinite(s.min)) return null;
+  return Number.isFinite(s.value) ? s.value : Math.round((s.min + (Number.isFinite(s.max) ? s.max : s.min)) / 2);
+}
+
+export function toneOf(pct) {
+  if (pct === null || pct === undefined) return { color: MUTED, label: 'Non évaluée' };
+  if (pct >= 75) return { color: OK, label: 'Très compatible' };
+  if (pct >= 60) return { color: ACC, label: 'Compatible' };
+  if (pct >= 45) return { color: WARN, label: 'Partiellement compatible' };
+  return { color: BAD, label: 'Peu compatible' };
+}
+
+export function ScoreRing({ score, size = 'lg', muted = false }) {
+  const { d, w, f } = size === 'lg' ? { d: 112, w: 10, f: 30 } : { d: 64, w: 6, f: 16 };
+  const known = Number.isFinite(score?.min);
+  const min = known ? score.min : 0;
+  const max = known && Number.isFinite(score.max) ? score.max : min;
+  const range = known && !Number.isFinite(score.value) && max > min;
+  // Grisée (offre non retenue ou écartée) : l'anneau perd sa couleur, pas le
+  // chiffre — il reste lisible en blanc.
+  const color = muted ? MUTED : toneOf(scoreRef(score)).color;
+  const ink = muted ? TEXT : color;
+  const r = (d - w) / 2;
+  const c = 2 * Math.PI * r;
+  const text = !known ? '—' : range ? `${min}–${max}` : String(score.value ?? min);
+  const fs = range ? Math.round(f * 0.72) : f;
+  return (
+    <div className="vie-ring" style={{ width: d, height: d }} role="img" aria-label={`Compatibilité ${known ? `${text} %` : 'non évaluée'}`}>
+      <svg width={d} height={d} viewBox={`0 0 ${d} ${d}`} aria-hidden="true">
+        <circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={w} />
+        {range && <circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke={color} strokeOpacity={0.28} strokeWidth={w} strokeDasharray={`${(c * max) / 100} ${c}`} strokeLinecap="round" />}
+        {known && min > 0 && <circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke={color} strokeWidth={w} strokeDasharray={`${(c * min) / 100} ${c}`} strokeLinecap="round" />}
+      </svg>
+      <div className="vie-ring-txt">
+        <strong style={{ color: ink, fontSize: fs }}>{text}</strong>
+        {known && <span>%</span>}
+      </div>
+    </div>
+  );
+}
+
+export function Meter({ value, color }) {
+  if (value === null || value === undefined) return <div className="vie-meter vie-meter-unknown" aria-hidden="true" />;
+  const pct = Math.max(0, Math.min(1, value)) * 100;
+  return <div className="vie-meter" aria-hidden="true"><span style={{ width: `${pct}%`, background: color }} /></div>;
 }
 
 export const NS = 'Non précisé';

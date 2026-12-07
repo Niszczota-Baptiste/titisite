@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import {
-  AVAILABILITY, BAD, Badge, Btn, COUNTRY, MUTED, NS, Notice, OK, OUTCOMES, PROVENANCE, Panel, STATE, WARN, daysUntil, errText,
-  fmtDate, fmtTs, isMuted, reviewReason, show,
+  AVAILABILITY, BAD, Badge, Btn, COUNTRY, MUTED, Meter, NS, Notice, OK, OUTCOMES, PROVENANCE, Panel, STATE, ScoreRing, WARN, daysUntil,
+  errText, fmtDate, fmtTs, isMuted, reviewReason, scoreRef, show, toneOf,
 } from './ui';
 
 // Dossier d'une offre. Ordre pensé pour le téléphone : ce qu'il faut savoir,
@@ -22,11 +22,11 @@ function Prov({ offer, k }) {
   return p ? <span className="vie-muted vie-small"> — source : {PROVENANCE[p] || p}</span> : null;
 }
 
-function ExtLink({ href, children }) {
+function ExtLink({ href, children, className }) {
   if (!href) return NS;
   let host = '';
   try { host = new URL(href).hostname; } catch { return NS; }
-  return <a href={href} target="_blank" rel="noopener noreferrer nofollow">{children || host} ↗</a>;
+  return <a href={href} className={className} target="_blank" rel="noopener noreferrer nofollow">{children || host} ↗</a>;
 }
 
 async function download(url, setMsg) {
@@ -257,33 +257,114 @@ function Tracking({ offer, onChange }) {
   );
 }
 
-function Score({ s }) {
-  if (!s) return <p className="vie-muted">{NS}</p>;
+const LEVEL = ['aucun', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+// Détail du score : une barre par critère, colorée sur la même échelle que
+// l'anneau, avec ses points ET son pourcentage — « 12 / 15 » seul ne dit pas
+// si c'est bien.
+function Score({ s, muted }) {
+  if (!s || !Number.isFinite(s.min)) return <p className="vie-muted" style={{ margin: 0 }}>{NS}</p>;
+  const tone = toneOf(scoreRef(s));
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div className="vie-row">
-        <strong style={{ fontSize: 20, fontFamily: "'Space Grotesk',sans-serif" }}>{s.label}</strong>
-        <span className="vie-small vie-muted">adéquation avec le {s.basis}{s.profile_version ? ` (v${s.profile_version})` : ''} — pas une probabilité d&apos;embauche</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="vie-row" style={{ gap: 14 }}>
+        <ScoreRing score={s} size="sm" muted={muted} />
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontFamily: "'Space Grotesk',sans-serif", fontWeight: 700, fontSize: 17, color: muted ? undefined : tone.color }}>{tone.label}</div>
+          <div className="vie-small vie-muted">
+            {s.value === null ? `Entre ${s.min} et ${s.max} % : un critère n'a pas pu être évalué. ` : ''}
+            Adéquation avec le {s.basis}{s.profile_version ? ` (v${s.profile_version})` : ''} — pas une probabilité d&apos;embauche.
+          </div>
+        </div>
       </div>
       {s.blocking?.length > 0 && <Notice tone="warn"><strong>Point bloquant :</strong> {s.blocking.join(' ; ')}</Notice>}
-      <div className="vie-scroll">
-        <table className="vie-table">
-          <thead><tr><th scope="col">Critère</th><th scope="col">Points</th><th scope="col">Justification</th></tr></thead>
-          <tbody>
-            {(s.breakdown || []).map((b) => (
-              <tr key={b.criterion}>
-                <td>{b.label}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{b.points === null ? `? / ${b.weight}` : `${b.points} / ${b.weight}`}</td>
-                <td className="vie-small">{b.evidence?.join(' ; ') || (b.points === null ? 'Non évalué' : '')}{b.gaps?.length ? <span style={{ color: WARN }}> — manque : {b.gaps.join(' ; ')}</span> : null}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div>
+        {(s.breakdown || []).map((b) => {
+          const pct = b.match === null ? null : Math.round(b.match * 100);
+          const color = muted ? MUTED : toneOf(pct).color;
+          return (
+            <div key={b.criterion} className="vie-crit">
+              <div className="vie-crit-head">
+                <span style={{ fontWeight: 600 }}>{b.label}</span>
+                <span className="vie-crit-pts">
+                  {pct === null
+                    ? <span className="vie-muted" style={{ fontWeight: 500 }}>non évalué · {b.weight} pts</span>
+                    : <><span style={{ color, fontSize: 16 }}>{pct} %</span> <span className="vie-muted vie-small" style={{ fontWeight: 500 }}>· {b.points} / {b.weight} pts</span></>}
+                </span>
+              </div>
+              <Meter value={b.match} color={color} />
+              {b.evidence?.length > 0 && <div className="vie-small" style={{ color: 'rgba(232,228,248,0.82)' }}>✓ {b.evidence.join(' ; ')}</div>}
+              {b.gaps?.length > 0 && <div className="vie-small" style={{ color: muted ? MUTED : WARN }}>△ Manque : {b.gaps.join(' ; ')}</div>}
+            </div>
+          );
+        })}
       </div>
-      {s.strengths?.length > 0 && <p className="vie-small" style={{ margin: 0 }}><strong>Points forts :</strong> {s.strengths.join(' ; ')}</p>}
-      {s.gaps?.length > 0 && <p className="vie-small" style={{ margin: 0 }}><strong>Écarts :</strong> {s.gaps.join(' ; ')}</p>}
+      {(s.strengths?.length > 0 || s.gaps?.length > 0) && (
+        <div className="vie-two">
+          {s.strengths?.length > 0 && (
+            <div>
+              <h3 className="vie-h3" style={{ marginTop: 0, color: muted ? undefined : OK }}>Points forts</h3>
+              <ul className="vie-small" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>{s.strengths.map((x) => <li key={x}>{x}</li>)}</ul>
+            </div>
+          )}
+          {s.gaps?.length > 0 && (
+            <div>
+              <h3 className="vie-h3" style={{ marginTop: 0, color: muted ? undefined : WARN }}>Écarts</h3>
+              <ul className="vie-small" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>{s.gaps.map((x) => <li key={x}>{x}</li>)}</ul>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
+}
+
+// Le texte d'origine n'est utile que s'il dit plus que le niveau CECRL.
+const beyond = (text, level) => Boolean(text) && text.trim().toUpperCase() !== level;
+
+// Langues : ce que l'offre demande, en regard de MON niveau tel que le score
+// l'a lu. Sans le second, impossible de comprendre un « 12 / 15 ».
+function Languages({ o, muted }) {
+  const rows = o.score_detail?.languages || [];
+  if (!o.languages?.length) return <p className="vie-muted" style={{ margin: 0 }}>{NS}</p>;
+  return (
+    <div>
+      {o.languages.map((l, i) => {
+        const r = rows[i]; // eslint-disable-line security/detect-object-injection -- même ordre que l'offre (languageAssessment)
+        const ok = r?.met === true;
+        const ko = r?.met === false;
+        const color = muted ? MUTED : ok ? OK : ko ? WARN : MUTED;
+        return (
+          <div key={`${l.language}${i}`} className="vie-lang">
+            <div className="vie-row" style={{ justifyContent: 'space-between' }}>
+              <strong>{r?.label || l.language}</strong>
+              <span className="vie-row" style={{ gap: 6 }}>
+                {l.requirement === 'mandatory' && <Badge color={MUTED}>obligatoire</Badge>}
+                {l.requirement === 'preferred' && <Badge color={MUTED}>souhaitée</Badge>}
+                {r && r.met !== null && <Badge color={color}>{ok ? '✓ niveau atteint' : '△ en dessous'}</Badge>}
+              </span>
+            </div>
+            <div className="vie-small">
+              <span className="vie-muted">Demandé :</span>{' '}
+              {Number.isInteger(r?.required_level)
+                ? <><strong>{LEVEL[r.required_level]}</strong>{beyond(l.level, LEVEL[r.required_level]) ? ` · ${l.level}` : ''}</>
+                : l.level || 'niveau non précisé'}
+            </div>
+            <div className="vie-small">
+              <span className="vie-muted">Mon niveau :</span>{' '}
+              {Number.isInteger(r?.candidate_level)
+                ? <><strong style={{ color }}>{LEVEL[r.candidate_level]}</strong>{beyond(r.candidate, LEVEL[r.candidate_level]) ? ` · ${r.candidate}` : ''}</>
+                : <span className="vie-muted">absent du profil validé</span>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Fact({ label, children, color }) {
+  return <div><dt>{label}</dt><dd style={color ? { color } : undefined}>{children}</dd></div>;
 }
 
 export function OfferDossier() {
@@ -291,11 +372,18 @@ export function OfferDossier() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [genIdx, setGenIdx] = useState(0);
+  const { hash } = useLocation();
 
   const load = useCallback(async () => {
     try { setData(await api.vie.offer(id)); setError(null); } catch (e) { setError(e.status === 404 ? 'Offre introuvable.' : errText(e)); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
+  // Arrivée depuis l'anneau d'une carte (« #score ») : le routeur ne fait pas
+  // défiler vers une ancre, et le dossier arrive après coup.
+  const loaded = Boolean(data);
+  useEffect(() => {
+    if (loaded && hash === '#score') document.getElementById('score')?.scrollIntoView({ block: 'start' });
+  }, [loaded, hash]);
   // Documents en préparation : on relit toutes les 5 s, sans plus.
   useEffect(() => {
     if (!data || data.offer.documents.state !== 'preparing') return undefined;
@@ -315,19 +403,45 @@ export function OfferDossier() {
   return (
     <article style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <Link to="/vie" className="vie-small">← Toutes les offres</Link>
-      <header className="vie-panel">
-        <h2 className="vie-title" style={{ fontSize: 21 }}>{o.title}</h2>
-        <p style={{ margin: '6px 0' }}>{o.company?.name}{o.company?.url ? <> · <ExtLink href={o.company.url}>site</ExtLink></> : null}</p>
-        <p className="vie-small" style={{ margin: '0 0 8px' }}>{o.city || 'Ville non précisée'}, {COUNTRY[o.country] || o.country} · {o.contract?.vie_verified ? 'V.I.E. confirmé par l\'annonce' : 'Statut V.I.E. à vérifier'}</p>
-        <div className="vie-row">
-          <Badge color={muted ? MUTED : av.color}>{av.label}</Badge>
-          <Badge color={!muted && left !== null && left >= 0 && left <= 7 ? WARN : MUTED}>Échéance : {o.dates?.deadline ? fmtDate(o.dates.deadline) : 'non précisée'}</Badge>
-          <Badge color={!muted && o.score?.blocking?.length ? WARN : MUTED}>{o.score?.label}</Badge>
+      <header className="vie-panel vie-hero">
+        <div style={{ minWidth: 0 }}>
+          <div className="vie-kicker">{COUNTRY[o.country] || o.country} · {o.city || 'ville non précisée'}</div>
+          <h2 className="vie-title" style={{ fontSize: 22, margin: '4px 0 6px', lineHeight: 1.25 }}>{o.title}</h2>
+          <p style={{ margin: '0 0 10px' }}>
+            <strong>{o.company?.name}</strong>{o.company?.url ? <> · <ExtLink href={o.company.url}>site</ExtLink></> : null}
+            <span className="vie-small vie-muted"> · {o.contract?.vie_verified ? 'V.I.E. confirmé par l\'annonce' : 'statut V.I.E. à vérifier'}</span>
+          </p>
+          <div className="vie-row">
+            <Badge color={muted ? MUTED : av.color}>{av.label}</Badge>
+            {o.score?.blocking?.length > 0 && <Badge color={muted ? MUTED : WARN}>Point bloquant</Badge>}
+          </div>
         </div>
-        {o.links?.apply && <p style={{ margin: '10px 0 0' }}><ExtLink href={o.links.apply}>Page de candidature</ExtLink></p>}
+        <a href="#score" style={{ textDecoration: 'none', textAlign: 'center' }} title="Voir le détail du score">
+          <ScoreRing score={o.score} size="lg" muted={muted} />
+          <div className="vie-small" style={{ marginTop: 4, color: muted ? MUTED : toneOf(scoreRef(o.score)).color, fontWeight: 600 }}>{toneOf(scoreRef(o.score)).label}</div>
+        </a>
+        <dl className="vie-facts vie-full">
+          <Fact label="Échéance" color={!muted && left !== null && left >= 0 && left <= 7 ? WARN : undefined}>
+            {o.dates?.deadline ? <>{fmtDate(o.dates.deadline)}{left !== null && left >= 0 ? <span className="vie-muted" style={{ fontWeight: 500 }}> · J-{left}</span> : null}</> : NS}
+          </Fact>
+          <Fact label="Début">{fmtDate(o.dates?.start)}</Fact>
+          <Fact label="Durée">{o.duration?.months ? `${o.duration.months} mois` : NS}</Fact>
+          <Fact label="Indemnité">{show(o.conditions?.allowance)}</Fact>
+          <Fact label="Télétravail">{show(o.contract?.remote)}</Fact>
+        </dl>
+        {(o.links?.apply || o.links?.offer) && (
+          <div className="vie-row vie-full">
+            {o.links?.apply && <ExtLink href={o.links.apply} className="vie-btn vie-btn-primary">Page de candidature</ExtLink>}
+            {o.links?.offer && <ExtLink href={o.links.offer} className="vie-btn vie-btn-ghost">Voir l&apos;annonce</ExtLink>}
+          </div>
+        )}
       </header>
 
       <Panel title="Ma candidature" id="cand"><Tracking offer={o} onChange={load} /></Panel>
+
+      <div id="score" style={{ scrollMarginTop: 12 }}>
+        <Panel title="Compatibilité" id="compat"><Score s={o.score_detail} muted={muted} /></Panel>
+      </div>
 
       <Panel title="Documents" id="docs" actions={gens.length > 1 && (
         <label className="vie-small">
@@ -356,13 +470,22 @@ export function OfferDossier() {
         )}
       </Panel>
 
-      <Panel title="Compatibilité" id="score"><Score s={o.score_detail} /></Panel>
 
       <div className="vie-grid2">
         <Panel title="Mission" id="mission">
-          <p style={{ marginTop: 0, whiteSpace: 'pre-line' }}>{show(o.mission?.summary || o.summary_fr)}<Prov offer={o} k="mission" /></p>
-          {o.mission?.tasks?.length > 0 && <ul style={{ paddingLeft: 18 }}>{o.mission.tasks.map((t) => <li key={t}>{t}</li>)}</ul>}
-          {o.mission?.skills?.length > 0 && <p className="vie-small"><strong>Compétences demandées :</strong> {o.mission.skills.join(', ')}</p>}
+          <p style={{ marginTop: 0, whiteSpace: 'pre-line', fontSize: 14.5, lineHeight: 1.55 }}>{show(o.mission?.summary || o.summary_fr)}<Prov offer={o} k="mission" /></p>
+          {o.mission?.tasks?.length > 0 && (
+            <>
+              <h3 className="vie-h3">Ce que je ferais</h3>
+              <ul style={{ paddingLeft: 18, margin: 0, fontSize: 14, lineHeight: 1.55 }}>{o.mission.tasks.map((t) => <li key={t}>{t}</li>)}</ul>
+            </>
+          )}
+          {o.mission?.skills?.length > 0 && (
+            <>
+              <h3 className="vie-h3">Compétences demandées</h3>
+              <div className="vie-row" style={{ gap: 6 }}>{o.mission.skills.map((k) => <span key={k} className="vie-chip">{k}</span>)}</div>
+            </>
+          )}
         </Panel>
         <Panel title="Poste" id="poste">
           <dl className="vie-dl">
@@ -375,15 +498,7 @@ export function OfferDossier() {
             <dt>Durée</dt><dd>{o.duration?.months ? `${o.duration.months} mois` : NS}<Prov offer={o} k="duration" /></dd>
           </dl>
         </Panel>
-        <Panel title="Langues" id="langues">
-          {o.languages?.length ? (
-            <ul style={{ margin: 0, paddingLeft: 18 }}>
-              {o.languages.map((l) => (
-                <li key={l.language}>{l.language} — {l.level || 'niveau non précisé'}{l.requirement === 'mandatory' ? ' (obligatoire)' : l.requirement === 'preferred' ? ' (souhaité)' : ''}</li>
-              ))}
-            </ul>
-          ) : <p className="vie-muted" style={{ margin: 0 }}>{NS}</p>}
-        </Panel>
+        <Panel title="Langues" id="langues"><Languages o={o} muted={muted} /></Panel>
         <Panel title="Profil recherché" id="profil">
           <dl className="vie-dl">
             <dt>Expérience</dt><dd>{show(o.experience?.level)}<Prov offer={o} k="experience" /></dd>

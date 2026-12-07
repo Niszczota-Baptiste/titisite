@@ -17,6 +17,7 @@ process.env.VIE_OWNER_EMAIL = 'owner@test.local';
 const { db, migrate } = await import('../server/db.js');
 migrate();
 const { syncVieOwner } = await import('../server/vie/access.js');
+const { saveDraft, validateDraft } = await import('../server/vie/profile.js');
 const { importOffer, listOffers, normalizeImport, pendingRows, stats } = await import('../server/vie/offers.js');
 const { runnerContext } = await import('../server/vie/runner.js');
 const { updateSettings, zonedTime, localDateIn } = await import('../server/vie/settings.js');
@@ -273,6 +274,42 @@ describe('score', () => {
     assert.match(l.blocking[0], /Japonais .* obligatoire — niveau démontré : A1/);
     const k = languageAssessment([{ language: 'Coréen', level: null, requirement: 'mandatory' }], profile);
     assert.match(k.blocking[0], /non démontré/);
+  });
+});
+
+describe('niveau de langue : examen et niveau déclaré', () => {
+  test('« courant (TOEIC 940) » vaut C1 dans le profil : le TOEIC est un plancher', () => {
+    assert.equal(parseLevel('TOEIC 940'), 4);
+    assert.equal(parseLevel('courant (TOEIC 940)'), 5);
+    // Un niveau CECRL écrit fait foi, même à côté d'un mot plus flatteur.
+    assert.equal(parseLevel('courant (B2)'), 4);
+    // Côté offre, le seuil le plus bas des deux : un B2 mesuré suffit.
+    assert.equal(parseLevel('TOEIC 785, courant', { as: 'requirement' }), 4);
+    assert.equal(parseLevel('débutant (TOEIC 300)'), 2);
+  });
+
+  test('anglais « bon niveau professionnel » exigé, profil « courant (TOEIC 940) » : 15 / 15, justifié', () => {
+    const profile = { version: 1, languages: [{ code: 'en', level: 'courant (TOEIC 940)' }] };
+    const s = computeScore({ evaluation: { criteria: {} }, offer: { languages: [{ language: 'Anglais', level: 'bon niveau professionnel', requirement: 'mandatory' }] }, profile });
+    const l = s.breakdown.find((b) => b.criterion === 'languages');
+    assert.equal(l.points, 15);
+    assert.deepEqual(l.evidence, ['Anglais : C1 demandé — profil C1 : courant (TOEIC 940)']);
+    assert.deepEqual(s.blocking, []);
+    const weak = computeScore({ evaluation: { criteria: {} }, offer: { languages: [{ language: 'Japonais', level: 'JLPT N2', requirement: 'mandatory' }] }, profile: { languages: [{ code: 'ja', level: 'A1' }] } });
+    assert.deepEqual(weak.breakdown.find((b) => b.criterion === 'languages').gaps, ['Japonais : B2 demandé — profil A1']);
+  });
+
+  test('le score suit le profil validé d\'aujourd\'hui, pas celui de l\'import', () => {
+    const id = addOffer('SCORE-RELU');
+    const before = listOffers(ownerId, { filter: 'toutes' }).find((o) => o.id === id).score;
+    assert.equal(before.basis, 'profil non validé');
+    const data = structuredClone(fx('profile'));
+    data.languages = data.languages.map((l) => (l.code === 'en' ? { ...l, level: 'courant (TOEIC 940)' } : l));
+    const version = saveDraft(ownerId, { data, divergences: [] });
+    validateDraft(ownerId, version);
+    const after = listOffers(ownerId, { filter: 'toutes' }).find((o) => o.id === id).score;
+    assert.equal(after.basis, 'profil validé');
+    assert.equal(after.profile_version, version);
   });
 });
 
