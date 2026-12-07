@@ -367,6 +367,11 @@ paths:
   /runner/context:
     get:
       summary: Profil validé (sans coordonnées), préférences, originaux, offres connues
+      description: >-
+        known_offers[] : id, source_key, fingerprint, revision, availability, retained, generation_version,
+        state (open | applied | archived — applied couvre aussi entretien, proposition, refus et désistement ;
+        archived = écartée par moi) et wanted (true : non retenue par la veille mais marquée « Intéressante » —
+        à adapter comme une offre retenue).
       security: [{ runner: [] }]
       responses:
         '200': { description: 'contrat vie-runner/1' }
@@ -466,7 +471,7 @@ paths:
             schema: { $ref: '#/components/schemas/Generation' }
       responses:
         '201': { description: '{ generation_id, warnings }' }
-        '409': { description: 'offer_closed (envoyée ou archivée) ou profile_version_mismatch' }
+        '409': { description: 'offer_closed (envoyée, quelle qu''en soit la suite, ou écartée) ou profile_version_mismatch' }
         '422': { description: 'generation_invalid + errors[]' }
   /runner/generations/{id}:
     get:

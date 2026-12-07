@@ -108,9 +108,25 @@ export const AVAILABILITY = {
 export const STATE = {
   new: { label: 'À traiter', color: ACC },
   shortlisted: { label: 'Intéressante', color: WARN },
-  applied: { label: 'Envoyée', color: OK },
-  archived: { label: 'Archivée', color: MUTED },
+  declined: { label: 'Pas intéressante', color: MUTED },
+  applied: { label: 'CV envoyé — en attente', color: OK },
+  interview: { label: 'Entretien', color: ACC },
+  offered: { label: 'Proposition reçue', color: OK },
+  rejected: { label: 'Refus de l\'entreprise', color: BAD },
+  withdrawn: { label: 'Désistement', color: MUTED },
 };
+export const OUTCOMES = ['applied', 'interview', 'offered', 'rejected', 'withdrawn'];
+
+// Une offre que la veille n'a pas retenue et sur laquelle je n'ai rien dit, ou
+// que j'ai écartée : affichée sans couleur.
+export const isMuted = (o) => o.tracking?.state === 'declined' || (!o.retained && o.tracking?.state === 'new');
+
+// Pourquoi la veille ne l'a pas retenue, en une ligne.
+export function reviewReason(o) {
+  if (o.score?.blocking?.length) return `Bloquant : ${o.score.blocking[0]}`;
+  if (o.availability === 'closed' || o.availability === 'expired') return 'Plus ouverte';
+  return `Compatibilité ${o.score?.label || 'non évaluée'}`;
+}
 export const PROVENANCE = { offer: 'annonce', apply_page: 'page de candidature', company_site: 'site de l\'entreprise', other: 'autre source' };
 
 export function fmtDate(iso) {
@@ -149,6 +165,9 @@ const ERR = {
   file_too_large: 'Fichier trop lourd (15 Mo maximum).',
   invalid_snooze: 'Choisis une date future.',
   invalid_applied_on: 'La date d\'envoi ne peut pas être dans le futur.',
+  invalid_on: 'La date ne peut pas être dans le futur.',
+  not_applied: 'Marque d\'abord la candidature comme envoyée.',
+  invalid_state: 'Action impossible dans l\'état actuel de l\'offre : recharge la page.',
   rate_limited: 'Trop de requêtes : réessaie dans une minute.',
   push_provider_unavailable: 'Aucun service de notification n\'est configuré sur le serveur.',
 };

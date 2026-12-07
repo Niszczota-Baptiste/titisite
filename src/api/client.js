@@ -1222,6 +1222,7 @@ export const api = {
   // de lien public.
   vie: {
     overview: () => request('GET', '/vie/overview'),
+    stats:    () => request('GET', '/vie/stats'),
     offers:   (params = {}) => request('GET', `/vie/offers${qs(params)}`),
     offer:    (id) => request('GET', `/vie/offers/${encodeURIComponent(id)}`),
     track:    (id, body) => request('POST', `/vie/offers/${encodeURIComponent(id)}/tracking`, body),

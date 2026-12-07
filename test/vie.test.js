@@ -332,6 +332,20 @@ describe('profil, import, notification', () => {
     const gen = fx('generation');
     gen.profile_version = (await anon.get('/api/vie/runner/context', svc(runnerToken))).json.profile.version;
     assert.equal((await runnerCall('post', `/offers/${offerId}/generations`, gen)).json.error, 'offer_closed');
+    // La suite de la candidature : l'entretien, visible dans les statistiques
+    // (réservées au propriétaire, comme le reste).
+    const iv = await owner.post(`/api/vie/offers/${offerId}/tracking`, { body: { action: 'set_outcome', outcome: 'interview', expected_version: ok.json.tracking.version }, ...W });
+    assert.equal(iv.status, 200, iv.text);
+    assert.equal(iv.json.tracking.state, 'interview');
+    assert.equal((await member.get('/api/vie/stats')).status, 403);
+    assert.equal((await anon.get('/api/vie/stats', svc(runnerToken))).status, 401);
+    const st = await owner.get('/api/vie/stats');
+    assert.equal(st.status, 200);
+    assert.equal(st.json.pays.JP.envoyees, 1);
+    assert.equal(st.json.pays.JP.entretiens, 1);
+    assert.equal(st.json.total.total, st.json.pays.JP.total + st.json.pays.KR.total);
+    assert.ok(!JSON.stringify(st.json).includes(fx('offer').offer.company.name), 'des chiffres, pas d\'offres');
+    assert.equal((await runnerCall('post', `/offers/${offerId}/generations`, gen)).json.error, 'offer_closed');
     // L'ancienne alerte n'est plus pertinente : le téléphone la retirera.
     const evId = pushed().find((x) => x.data.type === 'new_offer').data.event_id;
     assert.equal((await anon.get(`/api/vie/mobile/events/${evId}`, svc(deviceToken))).json.relevant, false);

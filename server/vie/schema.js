@@ -139,6 +139,11 @@ export function migrateVie(db, ensureColumn) {
     );
   `);
   db.exec(`CREATE INDEX IF NOT EXISTS idx_vie_tracking_owner ON vie_tracking(owner_id, state);`);
+  // Suite d'une candidature (entretien, issue) et « Pas intéressante », qui
+  // remplace l'ancien « Archiver » : mêmes offres, un seul nom.
+  ensureColumn('vie_tracking', 'interview_at', 'INTEGER');
+  ensureColumn('vie_tracking', 'outcome_at', 'INTEGER');
+  db.exec(`UPDATE vie_tracking SET state = 'declined' WHERE state = 'archived'`);
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS vie_generations (

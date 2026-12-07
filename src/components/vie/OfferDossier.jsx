@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import {
-  AVAILABILITY, BAD, Badge, Btn, COUNTRY, MUTED, NS, Notice, OK, PROVENANCE, Panel, STATE, WARN, daysUntil, errText,
-  fmtDate, fmtTs, show,
+  AVAILABILITY, BAD, Badge, Btn, COUNTRY, MUTED, NS, Notice, OK, OUTCOMES, PROVENANCE, Panel, STATE, WARN, daysUntil, errText,
+  fmtDate, fmtTs, isMuted, reviewReason, show,
 } from './ui';
 
 // Dossier d'une offre. Ordre pensé pour le téléphone : ce qu'il faut savoir,
@@ -149,12 +149,23 @@ function FileMatrix({ generation }) {
   );
 }
 
+// Suite d'une candidature envoyée : un choix, avec une date facultative.
+const OUTCOME_CHOICES = [
+  ['applied', 'En attente'],
+  ['interview', 'Entretien'],
+  ['offered', 'Proposition reçue'],
+  ['rejected', 'Refus de l\'entreprise'],
+  ['withdrawn', 'Je me désiste'],
+];
+const today = () => new Date().toISOString().slice(0, 10);
+
 function Tracking({ offer, onChange }) {
   const t = offer.tracking;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [confirm, setConfirm] = useState(false);
   const [appliedOn, setAppliedOn] = useState('');
+  const [outcomeOn, setOutcomeOn] = useState('');
   const [note, setNote] = useState(t.note || '');
   useEffect(() => setNote(t.note || ''), [t.note]);
 
@@ -163,25 +174,36 @@ function Tracking({ offer, onChange }) {
     try {
       await api.vie.track(offer.id, { ...body, expected_version: t.version });
       setConfirm(false);
+      setOutcomeOn('');
       await onChange();
     } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
   };
   const st = STATE[t.state] || STATE.new;
   const open = t.state === 'new' || t.state === 'shortlisted';
+  const sent = OUTCOMES.includes(t.state);
+  const pending = open && (offer.retained || t.state === 'shortlisted');
+  const muted = isMuted(offer);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div className="vie-row">
-        <Badge color={st.color}>{st.label}</Badge>
-        {t.applied_at && <span className="vie-small">envoyée le {fmtTs(t.applied_at, { time: false })}</span>}
-        {t.snoozed_until && open && <span className="vie-small vie-muted">pas de rappel avant le {fmtDate(t.snoozed_until)}</span>}
+        <Badge color={muted ? MUTED : st.color}>{!offer.retained && t.state === 'new' ? 'Non retenue par la veille' : st.label}</Badge>
+        {t.applied_at && <span className="vie-small">CV envoyé le {fmtTs(t.applied_at, { time: false })}</span>}
+        {t.interview_at && <span className="vie-small">· entretien le {fmtTs(t.interview_at, { time: false })}</span>}
+        {t.outcome_at && sent && <span className="vie-small">· {st.label.toLowerCase()} le {fmtTs(t.outcome_at, { time: false })}</span>}
+        {t.snoozed_until && pending && <span className="vie-small vie-muted">pas de rappel avant le {fmtDate(t.snoozed_until)}</span>}
       </div>
+      {!offer.retained && t.state === 'new' && (
+        <p className="vie-small vie-muted" style={{ margin: 0 }}>
+          {reviewReason(offer)}. « Intéressante » la fait passer dans À traiter : la veille préparera son dossier à son prochain passage.
+        </p>
+      )}
       {open && !confirm && (
         <div className="vie-row">
-          <Btn variant="ok" disabled={busy} onClick={() => setConfirm(true)}>Candidature envoyée</Btn>
+          <Btn variant="ok" disabled={busy} onClick={() => setConfirm(true)}>CV envoyé</Btn>
           <Btn disabled={busy} onClick={() => act({ action: 'favorite', value: !t.favorite })}>{t.favorite ? '★ Retirer des intéressantes' : '☆ Intéressante'}</Btn>
-          {!t.snoozed_until && <Btn disabled={busy} onClick={() => act({ action: 'snooze', until: 'tomorrow' })}>Plus tard</Btn>}
-          {t.snoozed_until && <Btn disabled={busy} onClick={() => act({ action: 'unsnooze' })}>Réactiver le rappel</Btn>}
-          <Btn variant="danger" disabled={busy} onClick={() => act({ action: 'archive' })}>Archiver</Btn>
+          {pending && !t.snoozed_until && <Btn disabled={busy} onClick={() => act({ action: 'snooze', until: 'tomorrow' })}>Plus tard</Btn>}
+          {pending && t.snoozed_until && <Btn disabled={busy} onClick={() => act({ action: 'unsnooze' })}>Réactiver le rappel</Btn>}
+          <Btn variant="danger" disabled={busy} onClick={() => act({ action: 'decline' })}>Pas intéressante</Btn>
         </div>
       )}
       {confirm && (
@@ -189,7 +211,7 @@ function Tracking({ offer, onChange }) {
           <p style={{ marginTop: 0 }}>Confirmer que tu as envoyé ta candidature ? Les rappels s&apos;arrêtent pour cette offre, et les fichiers de la version actuelle sont conservés comme « version envoyée ».</p>
           <label className="vie-field" style={{ maxWidth: 220 }}>
             <span>Date d&apos;envoi (si pas aujourd&apos;hui)</span>
-            <input className="vie-input" type="date" value={appliedOn} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setAppliedOn(e.target.value)} />
+            <input className="vie-input" type="date" value={appliedOn} max={today()} onChange={(e) => setAppliedOn(e.target.value)} />
           </label>
           <div className="vie-row" style={{ marginTop: 10 }}>
             <Btn variant="ok" disabled={busy} onClick={() => act({ action: 'mark_applied', ...(appliedOn ? { applied_on: appliedOn } : {}) })}>Oui, envoyée</Btn>
@@ -197,7 +219,34 @@ function Tracking({ offer, onChange }) {
           </div>
         </div>
       )}
-      {!open && <div><Btn disabled={busy} onClick={() => act({ action: 'restore' })}>Remettre à traiter</Btn></div>}
+      {sent && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <fieldset style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
+            <legend className="vie-small vie-muted" style={{ marginBottom: 4, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11 }}>Suite de la candidature</legend>
+            <div className="vie-tabs" style={{ flexWrap: 'wrap' }}>
+              {OUTCOME_CHOICES.map(([k, label]) => (
+                <button key={k} type="button" className="vie-tab" aria-pressed={t.state === k} disabled={busy || t.state === k}
+                  onClick={() => act({ action: 'set_outcome', outcome: k, ...(outcomeOn && k !== 'applied' ? { on: outcomeOn } : {}) })}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <label className="vie-field" style={{ maxWidth: 220 }}>
+            <span>Date (si pas aujourd&apos;hui)</span>
+            <input className="vie-input" type="date" value={outcomeOn} max={today()} onChange={(e) => setOutcomeOn(e.target.value)} />
+          </label>
+        </div>
+      )}
+      {!open && (
+        <div>
+          <Btn disabled={busy} onClick={() => {
+            // Annuler un envoi efface aussi sa suite : on demande avant.
+            if (sent && !window.confirm('Remettre à traiter efface la date d\'envoi et la suite de cette candidature. Continuer ?')) return;
+            act({ action: 'restore' });
+          }}>{sent ? 'Annuler l\'envoi (remettre à traiter)' : 'Remettre à traiter'}</Btn>
+        </div>
+      )}
       <label className="vie-field">
         <span>Ma note</span>
         <textarea className="vie-textarea" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
@@ -261,6 +310,7 @@ export function OfferDossier() {
   const gen = gens[genIdx] || gens[0];
   const av = AVAILABILITY[o.availability] || AVAILABILITY.unverified;
   const left = daysUntil(o.dates?.deadline);
+  const muted = isMuted(o);
 
   return (
     <article style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -270,9 +320,9 @@ export function OfferDossier() {
         <p style={{ margin: '6px 0' }}>{o.company?.name}{o.company?.url ? <> · <ExtLink href={o.company.url}>site</ExtLink></> : null}</p>
         <p className="vie-small" style={{ margin: '0 0 8px' }}>{o.city || 'Ville non précisée'}, {COUNTRY[o.country] || o.country} · {o.contract?.vie_verified ? 'V.I.E. confirmé par l\'annonce' : 'Statut V.I.E. à vérifier'}</p>
         <div className="vie-row">
-          <Badge color={av.color}>{av.label}</Badge>
-          <Badge color={left !== null && left >= 0 && left <= 7 ? WARN : MUTED}>Échéance : {o.dates?.deadline ? fmtDate(o.dates.deadline) : 'non précisée'}</Badge>
-          <Badge color={o.score?.blocking?.length ? WARN : MUTED}>{o.score?.label}</Badge>
+          <Badge color={muted ? MUTED : av.color}>{av.label}</Badge>
+          <Badge color={!muted && left !== null && left >= 0 && left <= 7 ? WARN : MUTED}>Échéance : {o.dates?.deadline ? fmtDate(o.dates.deadline) : 'non précisée'}</Badge>
+          <Badge color={!muted && o.score?.blocking?.length ? WARN : MUTED}>{o.score?.label}</Badge>
         </div>
         {o.links?.apply && <p style={{ margin: '10px 0 0' }}><ExtLink href={o.links.apply}>Page de candidature</ExtLink></p>}
       </header>
@@ -296,7 +346,14 @@ export function OfferDossier() {
             {gen.warnings?.length > 0 && <p className="vie-small" style={{ color: WARN }}>À relire : {gen.warnings.map((w) => w.detail || w.code).join(' ; ')}</p>}
             <p className="vie-small vie-muted">Profil v{gen.profile_version} · préparée le {fmtTs(gen.created_at)}</p>
           </>
-        ) : <p className="vie-muted">Aucun document pour l&apos;instant : la veille les préparera.</p>}
+        ) : (
+          <p className="vie-muted">
+            {!['new', 'shortlisted'].includes(o.tracking?.state) ? 'Aucun document préparé pour cette offre.'
+              : o.retained || o.tracking?.state === 'shortlisted'
+                ? 'Aucun document pour l\'instant : la veille les préparera.'
+                : 'Pas de documents : la veille n\'en prépare que pour les offres retenues ou marquées « Intéressante ».'}
+          </p>
+        )}
       </Panel>
 
       <Panel title="Compatibilité" id="score"><Score s={o.score_detail} /></Panel>

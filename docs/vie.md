@@ -16,13 +16,14 @@ de charges : `test/fixtures/vie/`.
 
 1. [Accès](#accès)
 2. [Flux](#flux)
-3. [Contrat de la veille](#contrat-de-la-veille-vie-runner1)
-4. [Documents](#documents)
-5. [Pages natif](#pages)
-6. [Notifications et Mon Focus](#notifications)
-7. [Configuration](#configuration)
-8. [Sauvegarde et restauration](#sauvegarde-et-restauration)
-9. [Tests et limites](#tests-et-limites)
+3. [Suivi et statistiques](#suivi-et-statistiques)
+4. [Contrat de la veille](#contrat-de-la-veille-vie-runner1)
+5. [Documents](#documents)
+6. [Pages natif](#pages)
+7. [Notifications et Mon Focus](#notifications)
+8. [Configuration](#configuration)
+9. [Sauvegarde et restauration](#sauvegarde-et-restauration)
+10. [Tests et limites](#tests-et-limites)
 
 ## Accès
 
@@ -44,7 +45,7 @@ Trois portes, trois jetons, aucune ne passe par une autre :
   liés au compte propriétaire. Un jeton V.I.E. présenté ailleurs sur le site
   est refusé ; un cookie de session présenté au runner aussi.
 - La veille ne peut **pas** marquer une candidature envoyée, ni modifier mon
-  suivi, ni réadapter une offre envoyée ou archivée (`409 offer_closed`).
+  suivi, ni réadapter une offre envoyée ou écartée (`409 offer_closed`).
 - Un appareil s'associe avec un **code court** (8 caractères, 10 min, usage
   unique) généré depuis ma session web, dans Réglages → Appareils.
 - Toutes les réponses portent `Cache-Control: private, no-store` et
@@ -91,6 +92,44 @@ moi ──/vie/:id──▶ télécharge ──▶ « Candidature envoyée » �
 - Seule ma confirmation explicite « Candidature envoyée » arrête les rappels
   pour une offre : ni un téléchargement, ni une ouverture.
 
+## Suivi et statistiques
+
+La page montre **toutes** les offres que la veille a importées au Japon et en
+Corée, pas seulement celles qu'elle a retenues : « À traiter » liste les
+candidatures à envoyer, puis, sans couleur, les offres **non retenues** encore
+ouvertes (« À examiner », avec la raison : point bloquant ou compatibilité).
+Je les reprends (« Intéressante ») ou je les écarte (« Pas intéressante »).
+
+| État (`vie_tracking.state`) | Affiché | Comment on y arrive |
+|---|---|---|
+| `new` | À traiter / Non retenue | import |
+| `shortlisted` | Intéressante | ☆ ; une offre non retenue passe alors dans « à envoyer » |
+| `declined` | Pas intéressante | avant tout envoi (ancien `archived`, migré) |
+| `applied` | CV envoyé — en attente | « CV envoyé », date facultative |
+| `interview` | Entretien | `set_outcome`, après un envoi |
+| `offered` | Proposition reçue | `set_outcome` |
+| `rejected` | Refus de l'entreprise | `set_outcome` |
+| `withdrawn` | Désistement | `set_outcome` (refuser APRÈS un envoi) |
+
+- « À envoyer » (compteur, résumé du téléphone, rappel du soir) = offre
+  retenue par la veille **ou** marquée « Intéressante », encore ouverte
+  (`PENDING_SQL`, `offers.js`). Une offre non retenue ne notifie jamais
+  d'elle-même.
+- Une issue exige un envoi (`409 not_applied`) ; « Pas intéressante » est
+  refusé après un envoi (`409 invalid_state`) : c'est un désistement, qui
+  reste dans les chiffres. `interview_at` reste posé quand l'issue devient un
+  refus ou une proposition : « entretiens obtenus » compte l'étape franchie.
+- « Remettre à traiter » efface l'envoi et sa suite (la page demande
+  confirmation).
+- `GET /api/vie/stats` (session propriétaire) : par pays et au total, le
+  volume (`total`, `retenues`), l'état actuel `etat` (chaque offre dans une
+  seule case, la somme fait `total`) et les étapes (`envoyees`, `reponses`,
+  `entretiens`, `taux`). Des chiffres seulement, aucune offre. Onglet
+  « Statistiques » de la page.
+- Filtres de liste : `a-traiter`, `a-examiner`, `prets`, `interessantes`,
+  `candidatures`, `refusees`, `toutes` ; `envoyees` et `archivees` restent
+  acceptés (liens déjà envoyés au téléphone).
+
 ## Contrat de la veille (`vie-runner/1`)
 
 Toute écriture exige `Idempotency-Key` (8–100 caractères `[A-Za-z0-9_.:-]`).
@@ -112,7 +151,7 @@ node scripts/vie-runner.mjs run-finish "$RUN" completed couverture.json
 
 | Étape | Requête | Notes |
 |---|---|---|
-| Contexte | `GET /runner/context` | profil **validé** sans coordonnées ni éligibilité, préférences, `import_mode`, originaux (métadonnées), offres connues (`source_key`, `fingerprint`, état `open`/`applied`/`archived`) |
+| Contexte | `GET /runner/context` | profil **validé** sans coordonnées ni éligibilité, préférences, `import_mode`, originaux (métadonnées), offres connues (`source_key`, `fingerprint`, état `open`/`applied`/`archived`, `wanted` = non retenue mais marquée « Intéressante » : elle reçoit ses documents comme une retenue) |
 | Original | `GET /runner/templates/:id/file` | lecture seule |
 | Veille | `POST /runner/runs` puis `PATCH /runner/runs/:id` | couverture : `sources`, `consulted`, `failed`, `found`, `retained`, `imported`, `notes` ; statut final `completed`/`partial`/`failed` |
 | Offre | `POST /runner/offers` | voir `test/fixtures/vie/offer.json` ; 201 créée, 200 mise à jour |

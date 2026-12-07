@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { db } from '../db.js';
 import { listTemplates, profileForRunner, validatedProfile } from './profile.js';
 import { getSettings } from './settings.js';
+import { runnerState } from './tracking.js';
 import { VieError, cleanStr, nowSec, parseJson, uuid } from './util.js';
 
 // Contrat de l'automatisation (veille quotidienne Claude, EXTERNE au site).
@@ -74,7 +75,9 @@ export function runnerContext(ownerId) {
     templates: Object.fromEntries(Object.entries(templates).map(([slot, t]) => [slot, {
       id: t.id, version: t.version, original_name: t.original_name, mime: t.mime, size: t.size, sha256: t.sha256,
     }])),
-    known_offers: known.map((k) => ({ ...k, retained: !!k.retained, state: k.state === 'applied' || k.state === 'archived' ? k.state : 'open' })),
+    // `wanted` : offre que la veille n'avait pas retenue mais que j'ai marquée
+    // « Intéressante » — elle reçoit ses documents comme une offre retenue.
+    known_offers: known.map((k) => ({ ...k, retained: !!k.retained, state: runnerState(k.state), wanted: k.state === 'shortlisted' })),
   };
 }
 

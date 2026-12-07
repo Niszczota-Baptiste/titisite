@@ -28,7 +28,8 @@ function offerStillPending(ownerId, offerId, localDate) {
     SELECT o.*, t.state, t.snoozed_until FROM vie_offers o JOIN vie_tracking t ON t.offer_id = o.id
     WHERE o.id = ? AND o.owner_id = ?
   `).get(offerId, ownerId);
-  if (!r || !r.retained || (r.state !== 'new' && r.state !== 'shortlisted')) return null;
+  // Même prédicat que pendingRows : retenue par la veille, ou marquée « Intéressante ».
+  if (!r || !(r.retained || r.state === 'shortlisted') || (r.state !== 'new' && r.state !== 'shortlisted')) return null;
   const data = parseJson(r.data, {});
   const avail = effectiveAvailability(r, data, localDate);
   if (avail === 'closed' || avail === 'expired') return null;

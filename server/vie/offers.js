@@ -4,6 +4,7 @@ import { NEW_OFFER_GROUP_SEC, emitEvent, emitSync } from './events.js';
 import { validatedProfile } from './profile.js';
 import { computeScore } from './score.js';
 import { getSettings, localDateIn } from './settings.js';
+import { OUTCOMES, trackingOut } from './tracking.js';
 import { offerPath, normalizedUrlKey, safeExternalUrl } from './urls.js';
 import { VieError, asciiSlug, cleanDate, cleanInt, cleanList, cleanStr, nowSec, parseJson, uuid } from './util.js';
 
@@ -223,13 +224,6 @@ export function docSummary(offerId) {
   return { state, label, generation_id: gen.id, version: gen.version, ready, total: base.length, pages: pagesState, pages_ready: pagesReady };
 }
 
-function trackingOut(t) {
-  return t && {
-    state: t.state, favorite: !!t.favorite, note: t.note, applied_at: t.applied_at,
-    applied_generation_id: t.applied_generation_id, snoozed_until: t.snoozed_until, version: t.version, updated_at: t.updated_at,
-  };
-}
-
 export function offerView(row, localDate, { full = false } = {}) {
   const data = parseJson(row.data, {});
   const t = db.prepare(`SELECT * FROM vie_tracking WHERE offer_id = ?`).get(row.id);
@@ -256,11 +250,14 @@ export function offerView(row, localDate, { full = false } = {}) {
 }
 
 // Candidatures « à envoyer » : MÊME prédicat pour le compteur de la page, le
-// résumé du téléphone et le rappel du soir.
+// résumé du téléphone et le rappel du soir. Une offre y entre si la veille
+// l'a retenue, OU si je l'ai marquée « Intéressante » moi-même.
+export const PENDING_SQL = `(o.retained = 1 OR t.state = 'shortlisted') AND t.state IN ('new','shortlisted')`;
+
 export function pendingRows(ownerId, localDate) {
   const rows = db.prepare(`
     SELECT o.*, t.state, t.snoozed_until FROM vie_offers o JOIN vie_tracking t ON t.offer_id = o.id
-    WHERE o.owner_id = ? AND o.retained = 1 AND t.state IN ('new','shortlisted')
+    WHERE o.owner_id = ? AND ${PENDING_SQL}
   `).all(ownerId);
   return rows.filter((r) => {
     const data = parseJson(r.data, {});
@@ -270,21 +267,37 @@ export function pendingRows(ownerId, localDate) {
   });
 }
 
-export const FILTERS = ['a-traiter', 'prets', 'interessantes', 'envoyees', 'archivees', 'toutes'];
+// Offres que la veille n'a PAS retenues et sur lesquelles je n'ai rien dit :
+// elles s'affichent sans couleur, pour que je les écarte ou les reprenne.
+function toReviewRows(ownerId, localDate) {
+  const rows = db.prepare(`
+    SELECT o.* FROM vie_offers o JOIN vie_tracking t ON t.offer_id = o.id
+    WHERE o.owner_id = ? AND o.retained = 0 AND t.state = 'new'
+  `).all(ownerId);
+  return rows.filter((r) => !['closed', 'expired'].includes(effectiveAvailability(r, parseJson(r.data, {}), localDate)));
+}
+
+// `envoyees` et `archivees` : anciens noms, gardés pour les liens déjà émis.
+export const FILTERS = ['a-traiter', 'a-examiner', 'prets', 'interessantes', 'candidatures', 'refusees', 'toutes', 'envoyees', 'archivees'];
+const OUTCOMES_SQL = OUTCOMES.map((o) => `'${o}'`).join(',');
 
 export function listOffers(ownerId, { filter = 'a-traiter', country, q } = {}) {
   const localDate = localDateIn(getSettings(ownerId).reminder_tz);
   let rows;
   if (filter === 'a-traiter' || filter === 'prets') {
     rows = pendingRows(ownerId, localDate);
+  } else if (filter === 'a-examiner') {
+    rows = toReviewRows(ownerId, localDate);
   } else {
     const where = {
-      interessantes: `(t.favorite = 1 OR t.state = 'shortlisted') AND t.state NOT IN ('archived')`,
-      envoyees: `t.state = 'applied'`,
-      archivees: `t.state = 'archived'`,
+      interessantes: `(t.favorite = 1 OR t.state = 'shortlisted') AND t.state <> 'declined'`,
+      candidatures: `t.state IN (${OUTCOMES_SQL})`,
+      envoyees: `t.state IN (${OUTCOMES_SQL})`,
+      refusees: `t.state = 'declined'`,
+      archivees: `t.state = 'declined'`,
       toutes: '1 = 1',
     }[filter] || '1 = 1';
-    rows = db.prepare(`SELECT o.* FROM vie_offers o JOIN vie_tracking t ON t.offer_id = o.id WHERE o.owner_id = ? AND o.retained = 1 AND ${where}`).all(ownerId);
+    rows = db.prepare(`SELECT o.* FROM vie_offers o JOIN vie_tracking t ON t.offer_id = o.id WHERE o.owner_id = ? AND ${where}`).all(ownerId);
   }
   let views = rows.map((r) => offerView(r, localDate));
   if (filter === 'prets') views = views.filter((v) => v.documents.state === 'ready');
@@ -292,8 +305,13 @@ export function listOffers(ownerId, { filter = 'a-traiter', country, q } = {}) {
   const fold = (x) => String(x || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
   const needle = fold(cleanStr(q, 80) || '');
   if (needle) views = views.filter((v) => fold(`${v.title} ${v.company?.name} ${v.city} ${v.reference}`).includes(needle));
-  // Échéance la plus proche d'abord, puis les plus récentes.
-  views.sort((a, b) => (a.dates?.deadline || '9999').localeCompare(b.dates?.deadline || '9999') || b.created_at - a.created_at);
+  if (filter === 'candidatures' || filter === 'envoyees') {
+    // Les plus récemment envoyées d'abord.
+    views.sort((a, b) => (b.tracking?.applied_at || 0) - (a.tracking?.applied_at || 0));
+  } else {
+    // Échéance la plus proche d'abord, puis les plus récentes.
+    views.sort((a, b) => (a.dates?.deadline || '9999').localeCompare(b.dates?.deadline || '9999') || b.created_at - a.created_at);
+  }
   return views;
 }
 
@@ -308,11 +326,11 @@ export function overview(ownerId) {
   const pending = pendingRows(ownerId, localDate).map((r) => offerView(r, localDate));
   const counts = db.prepare(`
     SELECT
-      SUM(CASE WHEN t.state = 'applied' THEN 1 ELSE 0 END) AS applied,
-      SUM(CASE WHEN t.state = 'archived' THEN 1 ELSE 0 END) AS archived,
-      SUM(CASE WHEN (t.favorite = 1 OR t.state = 'shortlisted') AND t.state <> 'archived' THEN 1 ELSE 0 END) AS interesting,
+      SUM(CASE WHEN t.state IN (${OUTCOMES_SQL}) THEN 1 ELSE 0 END) AS applied,
+      SUM(CASE WHEN t.state = 'declined' THEN 1 ELSE 0 END) AS declined,
+      SUM(CASE WHEN (t.favorite = 1 OR t.state = 'shortlisted') AND t.state <> 'declined' THEN 1 ELSE 0 END) AS interesting,
       SUM(CASE WHEN t.state IN ('new','shortlisted') AND t.snoozed_until > ? THEN 1 ELSE 0 END) AS snoozed
-    FROM vie_offers o JOIN vie_tracking t ON t.offer_id = o.id WHERE o.owner_id = ? AND o.retained = 1
+    FROM vie_offers o JOIN vie_tracking t ON t.offer_id = o.id WHERE o.owner_id = ?
   `).get(localDate, ownerId);
   const lastRun = db.prepare(`SELECT id, status, started_at, finished_at, coverage, message FROM vie_runs WHERE owner_id = ? ORDER BY started_at DESC LIMIT 1`).get(ownerId);
   return {
@@ -323,10 +341,53 @@ export function overview(ownerId) {
       preparing: pending.filter((v) => v.documents.state === 'preparing').length,
       without_documents: pending.filter((v) => v.documents.state === 'none' || v.documents.state === 'failed').length,
       new: pending.filter((v) => v.tracking?.state === 'new').length,
-      applied: counts.applied || 0, archived: counts.archived || 0, interesting: counts.interesting || 0, snoozed: counts.snoozed || 0,
+      to_review: toReviewRows(ownerId, localDate).length,
+      applied: counts.applied || 0, declined: counts.declined || 0, archived: counts.declined || 0,
+      interesting: counts.interesting || 0, snoozed: counts.snoozed || 0,
     },
     last_run: lastRun ? { ...lastRun, coverage: parseJson(lastRun.coverage, {}) } : null,
   };
+}
+
+// Statistiques de TOUTES les offres importées (retenues ou non), par pays.
+// Chaque offre tombe dans exactement une case de `etat` ; `envoyees` et
+// `entretiens` sont des étapes franchies (une candidature refusée après
+// entretien compte dans les deux).
+export function stats(ownerId) {
+  const localDate = localDateIn(getSettings(ownerId).reminder_tz);
+  const rows = db.prepare(`
+    SELECT o.id, o.country, o.retained, o.availability, o.data, t.state, t.applied_at, t.interview_at
+    FROM vie_offers o JOIN vie_tracking t ON t.offer_id = o.id WHERE o.owner_id = ?
+  `).all(ownerId);
+  const blank = () => ({
+    total: 0, retenues: 0, envoyees: 0, reponses: 0, entretiens: 0,
+    etat: { a_traiter: 0, a_examiner: 0, expirees_sans_suite: 0, refusees_par_moi: 0, en_attente: 0, entretien: 0, proposition: 0, refus_entreprise: 0, desistement: 0 },
+  });
+  const by = { JP: blank(), KR: blank(), total: blank() };
+  const STATE_KEY = { declined: 'refusees_par_moi', applied: 'en_attente', interview: 'entretien', offered: 'proposition', rejected: 'refus_entreprise', withdrawn: 'desistement' };
+  for (const r of rows) {
+    let key = STATE_KEY[r.state];
+    if (!key) {
+      const avail = effectiveAvailability(r, parseJson(r.data, {}), localDate);
+      if (avail === 'closed' || avail === 'expired') key = 'expirees_sans_suite';
+      else key = r.retained || r.state === 'shortlisted' ? 'a_traiter' : 'a_examiner';
+    }
+    for (const b of [by[r.country], by.total]) {
+      if (!b) continue;
+      b.total += 1;
+      if (r.retained) b.retenues += 1;
+      if (r.applied_at) b.envoyees += 1;
+      // Réponse de l'entreprise : un entretien, un refus ou une proposition.
+      if (r.applied_at && (r.interview_at || r.state === 'rejected' || r.state === 'offered')) b.reponses += 1;
+      if (r.interview_at) b.entretiens += 1;
+      b.etat[key] += 1; // eslint-disable-line security/detect-object-injection -- clé d'une table fixe
+    }
+  }
+  const rate = (n, d) => (d ? Math.round((n / d) * 100) : null);
+  for (const b of Object.values(by)) {
+    b.taux = { reponse: rate(b.reponses, b.envoyees), entretien: rate(b.entretiens, b.envoyees) };
+  }
+  return { local_date: localDate, pays: { JP: by.JP, KR: by.KR }, total: by.total };
 }
 
 // Revérification d'une offre connue par la veille (ouverte, fermée…). Une

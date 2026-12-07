@@ -14,7 +14,7 @@ import {
 import { createGeneration } from '../vie/generation.js';
 import { emitSync } from '../vie/events.js';
 import {
-  FILTERS, getOfferRow, importOffer, listOffers, normalizeImport, offerView, overview, recordCheck,
+  FILTERS, getOfferRow, importOffer, listOffers, normalizeImport, offerView, overview, recordCheck, stats,
 } from '../vie/offers.js';
 import {
   ackEvent, deliveryStats, emitTest, eventForDevice, feed, setPushTarget,
@@ -26,7 +26,7 @@ import { pushProvider } from '../vie/push.js';
 import { reminderState } from '../vie/reminder.js';
 import { finishRun, idempotent, listRuns, runnerContext, startRun } from '../vie/runner.js';
 import { getSettings, localDateIn, updateSettings } from '../vie/settings.js';
-import { applyTracking } from '../vie/tracking.js';
+import { OPEN_STATES, applyTracking, runnerState } from '../vie/tracking.js';
 import { VieError, cleanStr, nowSec } from '../vie/util.js';
 import { db } from '../db.js';
 
@@ -94,10 +94,11 @@ runner.put('/profile-draft', idempotent(h((req, res) => {
 runner.post('/offers/:id/generations', idempotent(h((req, res) => {
   const row = getOfferRow(req.vieOwnerId, req.params.id);
   if (!row) return res.status(404).json({ error: 'not_found' });
-  // Une candidature envoyée ou archivée ne se réadapte pas par l'automate :
-  // les fichiers envoyés restent ceux de la version envoyée.
+  // Une candidature envoyée (et sa suite) ou une offre que j'ai écartée ne se
+  // réadapte pas par l'automate : les fichiers envoyés restent ceux de la
+  // version envoyée.
   const t = db.prepare(`SELECT state FROM vie_tracking WHERE offer_id = ?`).get(row.id);
-  if (t?.state === 'applied' || t?.state === 'archived') return res.status(409).json({ error: 'offer_closed', state: t.state });
+  if (t && !OPEN_STATES.includes(t.state)) return res.status(409).json({ error: 'offer_closed', state: runnerState(t.state) });
   return res.status(201).json(createGeneration(req.vieOwnerId, row, req.body));
 })));
 
@@ -195,6 +196,8 @@ owner.get('/overview', h((req, res) => {
     pages: converterState(ownerId),
   });
 }));
+
+owner.get('/stats', h((req, res) => res.json(stats(req.vieOwnerId))));
 
 owner.get('/offers', h((req, res) => {
   const filter = FILTERS.includes(req.query.filtre) ? req.query.filtre : 'a-traiter';

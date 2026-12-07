@@ -17,11 +17,12 @@ process.env.VIE_OWNER_EMAIL = 'owner@test.local';
 const { db, migrate } = await import('../server/db.js');
 migrate();
 const { syncVieOwner } = await import('../server/vie/access.js');
-const { importOffer, normalizeImport, pendingRows } = await import('../server/vie/offers.js');
+const { importOffer, listOffers, normalizeImport, pendingRows, stats } = await import('../server/vie/offers.js');
+const { runnerContext } = await import('../server/vie/runner.js');
 const { updateSettings, zonedTime, localDateIn } = await import('../server/vie/settings.js');
 const { reminderTick, dueOccurrence } = await import('../server/vie/reminder.js');
 const { processEvent, relevance } = await import('../server/vie/notify.js');
-const { applyTracking } = await import('../server/vie/tracking.js');
+const { applyTracking, runnerState } = await import('../server/vie/tracking.js');
 const { computeScore, parseLevel, languageAssessment } = await import('../server/vie/score.js');
 const { documentFileName } = await import('../server/vie/naming.js');
 const { safeExternalUrl, safeInternalPath } = await import('../server/vie/urls.js');
@@ -155,6 +156,97 @@ describe('nouvelles offres', () => {
     const t = db.prepare(`SELECT version FROM vie_tracking WHERE offer_id = ?`).get(id);
     applyTracking(ownerId, id, { action: 'archive', expected_version: t.version });
     assert.equal(relevance(ev).relevant, false);
+  });
+});
+
+describe('suivi et statistiques (Corée, offres non retenues comprises)', () => {
+  // Offres coréennes : les autres suites n'importent que des offres japonaises,
+  // donc les chiffres de KR ne dépendent que de ce bloc.
+  function addKr(ref, { retained = true } = {}) {
+    const b = structuredClone(fx('offer'));
+    b.source.reference = ref;
+    b.retained = retained;
+    b.offer.country = 'KR';
+    b.offer.city = 'Séoul';
+    b.offer.title = `VIE - Analyste ${ref}`;
+    b.offer.dates.deadline = null;
+    b.offer.links.offer = `https://mon-vie-via.businessfrance.fr/offres/${ref}`;
+    return importOffer(ownerId, normalizeImport(b)).offer_id;
+  }
+  const track = (id, body) => {
+    const { version } = db.prepare(`SELECT version FROM vie_tracking WHERE offer_id = ?`).get(id);
+    return applyTracking(ownerId, id, { ...body, expected_version: version });
+  };
+  const ids = (filter) => listOffers(ownerId, { filter, country: 'KR' }).map((v) => v.id);
+  const pendingIds = () => pendingRows(ownerId, localDateIn('Europe/Paris')).map((r) => r.id);
+  const err = (fn) => { try { fn(); return null; } catch (e) { return [e.status, e.code]; } };
+  let a; let b; let c; let d;
+
+  test('une offre non retenue est visible « à examiner », sans compter dans « à envoyer » ni notifier', () => {
+    a = addKr('KR-A', { retained: false });
+    b = addKr('KR-B', { retained: false });
+    c = addKr('KR-C');
+    d = addKr('KR-D');
+    assert.deepEqual(ids('a-examiner').sort(), [a, b].sort());
+    assert.ok(!pendingIds().includes(a));
+    assert.ok(pendingIds().includes(c));
+    assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM vie_events WHERE dedup_key = ?`).get(`new_offer:${a}`).n, 0);
+  });
+
+  test('« Intéressante » la fait passer à envoyer, et la veille la voit comme voulue', () => {
+    track(a, { action: 'favorite', value: true });
+    assert.ok(pendingIds().includes(a));
+    assert.ok(!ids('a-examiner').includes(a));
+    const known = runnerContext(ownerId).known_offers.find((k) => k.id === a);
+    assert.deepEqual([known.retained, known.state, known.wanted], [false, 'open', true]);
+  });
+
+  test('« Pas intéressante » l\'écarte ; une issue exige un envoi ; refuser après envoi est un désistement', () => {
+    track(b, { action: 'decline' });
+    assert.deepEqual(ids('refusees'), [b]);
+    assert.deepEqual(ids('archivees'), [b], 'ancien nom du filtre');
+    assert.ok(!ids('a-examiner').includes(b));
+    assert.equal(runnerContext(ownerId).known_offers.find((k) => k.id === b).state, 'archived');
+    assert.deepEqual(err(() => track(c, { action: 'set_outcome', outcome: 'interview' })), [409, 'not_applied']);
+    assert.deepEqual(err(() => track(c, { action: 'set_outcome', outcome: 'hired' })), [422, 'invalid_outcome']);
+    track(c, { action: 'mark_applied' });
+    assert.deepEqual(err(() => track(c, { action: 'decline' })), [409, 'invalid_state']);
+    assert.deepEqual(err(() => track(c, { action: 'set_outcome', outcome: 'interview', on: '2999-01-01' })), [422, 'invalid_on']);
+  });
+
+  test('entretien puis refus : l\'étape « entretien » reste comptée', () => {
+    track(c, { action: 'set_outcome', outcome: 'interview', on: '2026-12-01' });
+    const t = track(c, { action: 'set_outcome', outcome: 'rejected' });
+    assert.equal(t.state, 'rejected');
+    assert.equal(t.interview_at, sec('2026-12-01T12:00:00Z'));
+    assert.ok(t.outcome_at);
+    assert.equal(runnerContext(ownerId).known_offers.find((k) => k.id === c).state, 'applied');
+    track(d, { action: 'mark_applied' });
+    assert.deepEqual(ids('candidatures').sort(), [c, d].sort());
+    assert.deepEqual(ids('envoyees').sort(), [c, d].sort(), 'ancien nom du filtre');
+  });
+
+  test('statistiques : toutes les offres de Corée, chacune dans une seule case', () => {
+    const kr = stats(ownerId).pays.KR;
+    assert.equal(kr.total, 4);
+    assert.equal(kr.retenues, 2);
+    assert.equal(kr.envoyees, 2);
+    assert.equal(kr.entretiens, 1);
+    assert.equal(kr.reponses, 1);
+    assert.deepEqual(kr.taux, { reponse: 50, entretien: 50 });
+    assert.deepEqual(kr.etat, {
+      a_traiter: 1, a_examiner: 0, expirees_sans_suite: 0, refusees_par_moi: 1, en_attente: 1, entretien: 0, proposition: 0, refus_entreprise: 1, desistement: 0,
+    });
+    assert.equal(Object.values(kr.etat).reduce((x, y) => x + y, 0), kr.total);
+    const all = stats(ownerId);
+    assert.equal(all.total.total, all.pays.JP.total + all.pays.KR.total);
+  });
+
+  test('« Remettre à traiter » efface l\'envoi et sa suite', () => {
+    const t = track(c, { action: 'restore' });
+    assert.deepEqual([t.state, t.applied_at, t.interview_at, t.outcome_at], ['new', null, null, null]);
+    assert.deepEqual(['new', 'shortlisted', 'declined', 'applied', 'interview', 'offered', 'rejected', 'withdrawn'].map(runnerState),
+      ['open', 'open', 'archived', 'applied', 'applied', 'applied', 'applied', 'applied']);
   });
 });
 
