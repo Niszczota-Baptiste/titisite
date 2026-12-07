@@ -80,11 +80,19 @@ export function revokeToken({ jti, sub, exp }) {
 }
 
 // Convenience: revoke whatever cookie/Bearer the caller is presenting.
+// The signature is VERIFIED first: /logout needs no session, so an unverified
+// `jwt.decode` let anyone write arbitrary rows (any jti, any far-future exp)
+// into revoked_tokens — unbounded growth that the lazy prune never reclaims.
 export function revokeRequestToken(req) {
   const raw = readToken(req);
-  if (!raw) return;
-  const decoded = jwt.decode(raw);
-  if (decoded && decoded.jti && decoded.exp) {
+  if (!raw || !SECRET) return;
+  let decoded;
+  try {
+    decoded = jwt.verify(raw, SECRET, { algorithms: ['HS256'] });
+  } catch {
+    return; // expired, forged or malformed: nothing worth blocklisting
+  }
+  if (decoded.jti && decoded.exp) {
     revokeToken({ jti: decoded.jti, sub: decoded.sub, exp: decoded.exp });
   }
 }

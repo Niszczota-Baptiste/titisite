@@ -1,4 +1,6 @@
 import 'dotenv/config';
+// En premier : les rejets des gestionnaires async vont à next(err) (cf. le module).
+import './asyncErrors.js';
 import cookieParser from 'cookie-parser';
 import compression from 'compression';
 import cors from 'cors';
@@ -413,9 +415,21 @@ if (IS_PROD) {
 }
 
 app.use((err, _req, res, _next) => {
+  // Corps illisible ou trop gros (express.json / express.raw) : c'est le
+  // client qui se trompe. 400/413 sans pile d'appels dans les journaux — sinon
+  // n'importe qui remplit le disque de traces en envoyant « {bad ».
+  if (err && err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid_json' });
+  if (err && err.type === 'entity.too.large') return res.status(413).json({ error: 'payload_too_large' });
+  if (err && (err.type === 'encoding.unsupported' || err.type === 'charset.unsupported')) {
+    return res.status(415).json({ error: 'unsupported_encoding' });
+  }
+  if (err && err.type === 'request.aborted') return res.status(400).end();
   if (err && err.code === 'LIMIT_FILE_SIZE') {
     return res.status(413).json({ error: 'file_too_large' });
   }
+  // Autres refus de multer (champ inattendu, trop de fichiers…) : requête
+  // mal formée, pas une panne.
+  if (err && err.name === 'MulterError') return res.status(400).json({ error: 'invalid_upload', code: err.code });
   if (err && (err.code === 'MIME_NOT_ALLOWED' || err.code === 'EXTENSION_NOT_ALLOWED')) {
     return res.status(415).json({
       error: err.code === 'MIME_NOT_ALLOWED' ? 'mime_not_allowed' : 'extension_not_allowed',
@@ -481,4 +495,9 @@ function shutdown(signal) {
   });
 }
 process.on('SIGTERM', () => shutdown('SIGTERM'));
+// Dernier filet : une promesse rejetée hors requête (minuterie, tâche de fond)
+// est journalisée au lieu d'arrêter le site entier.
+process.on('unhandledRejection', (reason) => {
+  console.error('[server] promesse rejetée non gérée :', reason instanceof Error ? reason.stack : reason);
+});
 process.on('SIGINT', () => shutdown('SIGINT'));

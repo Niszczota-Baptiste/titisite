@@ -58,6 +58,25 @@ describe('auth', () => {
     assert.equal(r.json.error, 'invalid_credentials');
   });
 
+  it('a mistyped login body is a 401, never a crash', async () => {
+    const f = fetcher(server.base);
+    for (const body of [{ email: 1, password: 'x' }, { email: ['a'], password: { x: 1 } }, { email: { $ne: null }, password: 'x' }]) {
+      const r = await f.post('/api/auth/login', { body });
+      assert.equal(r.status, 401);
+    }
+    assert.equal((await f.get('/api/health')).status, 200, 'the server is still up');
+  });
+
+  it('malformed or oversized JSON is a client error, not a 500', async () => {
+    const post = (raw) => fetch(`${server.base}/api/contact`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: raw });
+    const bad = await post('{bad');
+    assert.equal(bad.status, 400);
+    assert.equal((await bad.json()).error, 'invalid_json');
+    const big = await post(JSON.stringify({ a: 'a'.repeat(1_100_000) }));
+    assert.equal(big.status, 413);
+    assert.equal((await big.json()).error, 'payload_too_large');
+  });
+
   it('blocks /auth/me without a session', async () => {
     const f = fetcher(server.base);
     const r = await f.get('/api/auth/me');

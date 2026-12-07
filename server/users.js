@@ -76,7 +76,8 @@ export function findByIcalToken(token) {
 }
 
 export function findByEmail(email) {
-  if (!email) return null;
+  // Le corps de la requête est libre : `{"email": 1}` ne doit pas lever.
+  if (typeof email !== 'string' || !email) return null;
   return db.prepare(`SELECT * FROM users WHERE email = ?`).get(email.toLowerCase().trim());
 }
 

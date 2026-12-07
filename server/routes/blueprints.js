@@ -4,7 +4,7 @@ import zlib from 'node:zlib';
 import sharp from 'sharp';
 import { Router } from 'express';
 import { db } from '../db.js';
-import { safeUnlink, uploadPath, uploadWorld, uploadScreenshotMemory } from '../uploads.js';
+import { safeUnlink, streamFile, uploadPath, uploadWorld, uploadScreenshotMemory } from '../uploads.js';
 import { parseWorldFile } from '../minecraftWorld/index.js';
 import { removeStaging, cropBuild, buildLimits, validateSelection, blankRegions, validateRegions, templateChunk, buildPlaneFromNames } from '../worldedit/staging.js';
 import { imageToMapBlocks } from '../worldedit/mapColors.js';
@@ -489,6 +489,5 @@ function sendData(res, dataFile) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Content-Encoding', 'gzip');
   res.setHeader('Cache-Control', 'private, max-age=300');
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- dataFile is a UUID from DB
-  return fs.createReadStream(p).pipe(res);
+  return streamFile(res, p);
 }

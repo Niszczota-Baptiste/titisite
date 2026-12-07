@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { pipeline } from 'node:stream';
 import path from 'node:path';
 import multer from 'multer';
 
@@ -214,4 +215,21 @@ export function safeUnlink(filename) {
   if (!filename) return;
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- filename is a UUID from DB, not user-controlled path
   fs.unlink(uploadPath(filename), () => {});
+}
+
+// Envoie un fichier en flux. `createReadStream(p).pipe(res)` sans écouteur
+// d'erreur arrêtait le processus si le fichier disparaissait entre le test
+// d'existence et la lecture (staging WorldEdit réécrit en parallèle) : une
+// erreur de flux non écoutée est une exception non rattrapée.
+export function streamFile(res, p) {
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- chemins contrôlés par les appelants
+  pipeline(fs.createReadStream(p), res, (err) => {
+    if (!err) return;
+    if (!res.headersSent) {
+      res.removeHeader('Content-Encoding');
+      res.status(404).json({ error: 'not_found' });
+    } else {
+      res.destroy();
+    }
+  });
 }

@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { db } from '../db.js';
-import { uploadPath, uploadSchematicMemory, uploadScreenshotMemory } from '../uploads.js';
+import { streamFile, uploadPath, uploadSchematicMemory, uploadScreenshotMemory } from '../uploads.js';
 import { OPERATIONS, normalizeParams } from '../worldedit/operations.js';
 import {
   buildLimits, buildExtent, applyOperation, applyHeightmap, exportHeightmap, validateSelection,
@@ -117,8 +117,7 @@ function getPreview(req, res) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Content-Encoding', 'gzip');
   res.setHeader('Cache-Control', 'no-store');
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- p vient de previewFilePath (chemin staging contrôlé)
-  return fs.createReadStream(p).pipe(res);
+  return streamFile(res, p);
 }
 
 // Géométrie à afficher : aperçu du staging si présent, sinon l'artefact sparse
@@ -131,8 +130,7 @@ function getData(req, res) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Content-Encoding', 'gzip');
   res.setHeader('Cache-Control', 'no-store');
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- idem
-  return fs.createReadStream(p).pipe(res);
+  return streamFile(res, p);
 }
 
 async function postTransform(req, res) {
