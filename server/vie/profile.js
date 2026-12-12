@@ -6,6 +6,7 @@ import { readZip } from './render/zip.js';
 import { VieError, cleanList, cleanStr, parseJson, sha256, uuid } from './util.js';
 import { safeExternalUrl } from './urls.js';
 import { LEVELS, examIn, languageFacts } from './languages.js';
+import { isPhotoId } from './photo.js';
 
 // Profil de référence professionnel et originaux des modèles.
 //
@@ -27,20 +28,39 @@ for (const d of [ORIGINALS_DIR, DOCS_DIR]) fs.mkdirSync(d, { recursive: true });
 
 const ym = (v) => (typeof v === 'string' && /^\d{4}$|^\d{4}-\d{2}$/.test(v.trim()) ? v.trim() : null);
 const id = (v, i, prefix) => (typeof v === 'string' && /^[a-z0-9-]{1,32}$/i.test(v) ? v : `${prefix}-${i + 1}`);
+// Champs d'identité que la veille ne lit jamais (photo, nationalité, naissance).
+const PERSONAL = ['nationality_fr', 'nationality_en', 'birth_date', 'born_fr', 'show_personal', 'photo_id', 'show_photo'];
+// Date de naissance complète (AAAA-MM-JJ), plausible ; sinon rien.
+const isoDate = (v) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return null;
+  const d = new Date(`${v.trim()}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v.trim() || d.getUTCFullYear() < 1900 ? null : v.trim();
+};
 
 export function normalizeProfile(input) {
   if (!input || typeof input !== 'object') throw new VieError('profile_invalid');
   const idn = input.identity || {};
+  // Identité. Nationalité et date de naissance ne s'impriment que si je le
+  // demande (`show_personal`, gabarit B) ; la photo, que si elle existe et que
+  // je ne l'ai pas masquée. Aucun de ces champs n'est lu par la veille.
   const identity = {
     first_name: cleanStr(idn.first_name, 60), last_name: cleanStr(idn.last_name, 60),
     headline_fr: cleanStr(idn.headline_fr, 140), headline_en: cleanStr(idn.headline_en, 140),
+    nationality_fr: cleanStr(idn.nationality_fr, 60), nationality_en: cleanStr(idn.nationality_en, 60),
+    birth_date: isoDate(idn.birth_date), born_fr: idn.born_fr === 'née' ? 'née' : 'né',
+    show_personal: idn.show_personal === true,
+    photo_id: isPhotoId(idn.photo_id) ? idn.photo_id : null, show_photo: idn.show_photo !== false,
   };
   if (!identity.first_name || !identity.last_name) throw new VieError('profile_identity_required', 422, { field: 'identity' });
   const c = input.contact || {};
   const contact = {
     email: cleanStr(c.email, 120), phone: cleanStr(c.phone, 40), city: cleanStr(c.city, 80),
+    // Adresse : rue, puis code postal (la ville est `city`). Permis : libellé
+    // imprimé tel quel, dans chaque langue (« Permis B » / « Driving licence »).
+    address: cleanStr(c.address, 120), postcode: cleanStr(c.postcode, 16),
+    license_fr: cleanStr(c.license_fr, 60), license_en: cleanStr(c.license_en, 60),
     links: (Array.isArray(c.links) ? c.links : []).slice(0, 5)
-      .map((l) => ({ label: cleanStr(l?.label, 40), url: safeExternalUrl(l?.url) })).filter((l) => l.url),
+      .map((l) => ({ label: cleanStr(l?.label, 40), url: safeExternalUrl(l?.url, process.env, { allowOwn: true }) })).filter((l) => l.url),
   };
   if (contact.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) throw new VieError('profile_email_invalid', 422, { field: 'contact.email' });
   const experiences = (Array.isArray(input.experiences) ? input.experiences : []).slice(0, 30).map((e, i) => ({
@@ -65,6 +85,10 @@ export function normalizeProfile(input) {
       name: cleanStr(x?.name, 60), score: cleanStr(x?.score, 20), date: ym(x?.date),
     })).filter((x) => x.name),
     interests: (Array.isArray(input.interests) ? input.interests : []).slice(0, 10).map(normalizeInterest).filter(Boolean),
+    engagements: (Array.isArray(input.engagements) ? input.engagements : []).slice(0, 6).map((e, i) => ({
+      id: id(e?.id, i, 'eng'), org: cleanStr(e?.org, 80), role_fr: cleanStr(e?.role_fr, 80), role_en: cleanStr(e?.role_en, 80),
+      description_fr: cleanStr(e?.description_fr, 160), description_en: cleanStr(e?.description_en, 160),
+    })).filter((e) => e.org && (e.role_fr || e.role_en)),
     forbidden_terms: cleanList(input.forbidden_terms, 30, 80),
     eligibility: { note: cleanStr(input.eligibility?.note, 400, { multiline: true }), checked_at: cleanStr(input.eligibility?.checked_at, 10) },
   };
@@ -124,9 +148,24 @@ export function profileState(ownerId) {
   return { validated: validatedProfile(ownerId), draft: rowOut(draft), history };
 }
 
+// La veille ne voit ni les coordonnées, ni la note d'éligibilité, ni les
+// champs personnels : un brouillon qu'elle propose les reprend du dernier
+// profil validé au lieu de les effacer.
+function keepHidden(ownerId, data) {
+  const base = validatedProfile(ownerId)?.data;
+  if (!base || !data || typeof data !== 'object') return data;
+  const kept = Object.fromEntries(PERSONAL.map((k) => [k, base.identity?.[k]])); // eslint-disable-line security/detect-object-injection -- clés fixes
+  return {
+    ...data,
+    identity: { ...(data.identity || {}), ...kept },
+    contact: base.contact,
+    eligibility: base.eligibility,
+  };
+}
+
 // Un seul brouillon à la fois, modifié sur place ; la validation le fige.
 export function saveDraft(ownerId, { data, divergences, source = 'owner' }) {
-  const profile = normalizeProfile(data);
+  const profile = normalizeProfile(source === 'runner' ? keepHidden(ownerId, data) : data);
   const divs = normalizeDivergences(divergences);
   return db.transaction(() => {
     const draft = db.prepare(`SELECT id, version FROM vie_profiles WHERE owner_id = ? AND status = 'draft' ORDER BY version DESC LIMIT 1`).get(ownerId);
@@ -152,11 +191,13 @@ export function validateDraft(ownerId, version) {
 }
 
 // Ce que l'automatisation a le droit de lire : le profil validé SANS les
-// coordonnées (injectées au rendu) ni la note d'éligibilité.
+// coordonnées (injectées au rendu), ni la note d'éligibilité, ni la photo, la
+// nationalité ou la date de naissance — le site les imprime lui-même.
 export function profileForRunner(p) {
   if (!p) return null;
-  const { contact: _c, eligibility: _e, ...rest } = p.data;
-  return { version: p.version, validated_at: p.validated_at, data: rest };
+  const { contact: _c, eligibility: _e, identity = {}, ...rest } = p.data;
+  const id = Object.fromEntries(Object.entries(identity).filter(([k]) => !PERSONAL.includes(k)));
+  return { version: p.version, validated_at: p.validated_at, data: { identity: id, ...rest } };
 }
 
 // ── Originaux (modèle A, modèle B, lettre de référence) ─────────────────────

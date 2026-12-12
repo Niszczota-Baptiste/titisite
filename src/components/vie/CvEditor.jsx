@@ -27,6 +27,7 @@ export const CODE_TEXT = {
   unknown_interest: 'Centre d\'intérêt absent du profil',
   no_experience: 'Aucune expérience',
   untranslated: 'Resté en français dans le CV anglais : donne le libellé anglais (ici ou dans le profil)',
+  profile_untranslated: 'Pas de version anglaise dans le profil : omis du CV anglais (Réglages → Profil)',
   too_many_entries: 'Plus d\'entrées que le gabarit n\'en prévoit',
   too_many_bullets: 'Plus de puces que le gabarit n\'en prévoit',
   bullet_too_long: 'Puce plus longue que prévu',
@@ -59,7 +60,7 @@ export function whereText(where) {
   if (edu) parts.push(`formation ${Number(edu[1]) + 1}`);
   if (bul) parts.push(`puce ${Number(bul[1]) + 1}`);
   if (!exp && !edu) {
-    const f = { headline: 'accroche', summary: 'résumé', skills: 'compétences', interests: 'centres d\'intérêt', experiences: 'expériences', education: 'formation' };
+    const f = { headline: 'accroche', subtitle: 'sous-titre', summary: 'résumé', skills: 'compétences', interests: 'centres d\'intérêt', experiences: 'expériences', education: 'formation' };
     const key = Object.keys(f).find((k) => rest.startsWith(k));
     if (key) parts.push(f[key]);
   }
@@ -111,26 +112,43 @@ const FONTS = {
 
 export function PagePreview({ layout, label }) {
   const { w, h } = layout.size;
-  return layout.pages.map((pg, i) => (
-    <div className="vie-page" key={i}>
-      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`${label} — page ${i + 1} sur ${layout.pages.length}`}>
-        <rect width={w} height={h} fill="#fff" />
-        {pg.rules.map((r, j) => <line key={`r${j}`} x1={r.x1} x2={r.x2} y1={r.y} y2={r.y} stroke={r.c} strokeWidth={r.w} />)}
-        {pg.items.map((it, j) => {
-          const [family, weight, style] = FONTS[it.f] || FONTS.Helvetica;
-          const txt = it.t.replace(/\s+$/, '');
-          const len = it.j || it.w;
-          return (
-            <text
-              key={j} x={it.x} y={it.y} fontFamily={family} fontWeight={weight} fontStyle={style} fontSize={it.s} fill={it.c}
-              textLength={len > 0 ? len : undefined} lengthAdjust={it.j ? 'spacing' : 'spacingAndGlyphs'}
-              letterSpacing={it.ls || undefined} style={{ whiteSpace: 'pre' }}
-            >{txt}</text>
-          );
-        })}
-      </svg>
-    </div>
-  ));
+  // Un CV qui ne tient pas : la page s'allonge pour montrer ce qui dépasse,
+  // sous un trait rouge à la hauteur du bas de la page.
+  const over = layout.fit && !layout.fit.fits ? layout.fit.overflow_to : null;
+  return layout.pages.map((pg, i) => {
+    const H = over && i === 0 ? Math.max(h, over + 14) : h;
+    return (
+      <div className="vie-page" key={i}>
+        <svg viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`${label} — page ${i + 1} sur ${layout.pages.length}`}>
+          <rect width={w} height={h} fill="#fff" />
+          {H > h && <rect y={h} width={w} height={H - h} fill="#FBE3E1" />}
+          {(pg.rects || []).map((r, j) => <rect key={`b${j}`} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.c} />)}
+          {(pg.images || []).map((im, j) => (
+            <image key={`p${j}`} href={api.vie.photoUrl(im.id)} x={im.x} y={im.y} width={im.w} height={im.h} preserveAspectRatio="xMidYMid slice" />
+          ))}
+          {pg.rules.map((r, j) => <line key={`r${j}`} x1={r.x1} x2={r.x2} y1={r.y} y2={r.y} stroke={r.c} strokeWidth={r.w} />)}
+          {pg.items.map((it, j) => {
+            const [family, weight, style] = FONTS[it.f] || FONTS.Helvetica;
+            const txt = it.t.replace(/\s+$/, '');
+            const len = it.j || it.w;
+            return (
+              <text
+                key={j} x={it.x} y={it.y} fontFamily={family} fontWeight={weight} fontStyle={style} fontSize={it.s} fill={it.c}
+                textLength={len > 0 ? len : undefined} lengthAdjust={it.j ? 'spacing' : 'spacingAndGlyphs'}
+                letterSpacing={it.ls || undefined} style={{ whiteSpace: 'pre' }}
+              >{txt}</text>
+            );
+          })}
+          {H > h && (
+            <>
+              <line x1={0} x2={w} y1={h} y2={h} stroke={BAD} strokeWidth={1.5} strokeDasharray="6 4" />
+              <text x={w - 8} y={h - 4} textAnchor="end" fontFamily="Helvetica, Arial, sans-serif" fontSize={9} fill={BAD}>bas de la page</text>
+            </>
+          )}
+        </svg>
+      </div>
+    );
+  });
 }
 
 function FitLine({ fit }) {
@@ -306,7 +324,8 @@ function CvFields({ value, onChange, profile, tpl, lang }) {
   const set = (k) => (v) => onChange({ ...value, [k]: v });
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      <Counted label="Accroche (intitulé visé)" value={value.headline} max={s.headline.max} onChange={set('headline')} />
+      <Counted label="Accroche (intitulé visé)" value={value.headline} max={s.headline.max} onChange={set('headline')} hint={s.headline.hint} />
+      {s.subtitle && <Counted label="Sous-titre (technologies)" value={value.subtitle} max={s.subtitle.max} onChange={set('subtitle')} hint={s.subtitle.hint} />}
       <Counted label="Résumé" value={value.summary} max={s.summary.max} multiline rows={4} onChange={set('summary')} hint={s.summary.hint} />
       <Entries title="Expériences" list={value.experiences || []} facts={profile.experiences} lang={lang} max={s.experiences.max}
         perEntry={s.bullets.per_experience} chars={s.bullets.chars} onChange={set('experiences')} />
@@ -314,7 +333,7 @@ function CvFields({ value, onChange, profile, tpl, lang }) {
         perEntry={s.bullets.per_education} chars={s.bullets.education_chars} onChange={set('education')} />
       <Skills list={value.skills || []} profile={profile} lang={lang} slots={s.skills} onChange={set('skills')} />
       <Interests list={value.interests || []} profile={profile} lang={lang} max={s.interests.max} onChange={set('interests')} />
-      <p className="vie-small vie-muted" style={{ margin: 0 }}>Langues, intitulés, employeurs, dates et coordonnées viennent du profil : ils se corrigent dans Réglages → Profil.</p>
+      <p className="vie-small vie-muted" style={{ margin: 0 }}>Langues, intitulés, employeurs, dates, coordonnées, photo et engagements viennent du profil : ils se corrigent dans Réglages → Profil.</p>
     </div>
   );
 }
@@ -429,6 +448,7 @@ export function CvEditor({ offerId, generation, onSaved, onClose }) {
                 {preview.coverage && preview.coverage.total > 0 && (
                   <p className="vie-small" style={{ margin: 0 }}>
                     Mots-clés de l&apos;annonce présents : {preview.coverage.found.length}/{preview.coverage.total}
+                    {preview.coverage.source === 'derived' && <span className="vie-muted"> (tirés des compétences demandées)</span>}
                     {preview.coverage.missing.length > 0 && <span className="vie-muted"> — absents du texte : {preview.coverage.missing.join(', ')}</span>}
                   </p>
                 )}

@@ -26,14 +26,14 @@ export const LANGUAGE_NAMES = {
   ar: { fr: 'Arabe', en: 'Arabic' }, ru: { fr: 'Russe', en: 'Russian' }, nl: { fr: 'Néerlandais', en: 'Dutch' },
 };
 
-// Ligne imprimée pour une langue SAISIE au formulaire (niveau choisi).
+// Ligne imprimée (modèle A) pour une langue SAISIE au formulaire : « Anglais :
+// Courant, TOEIC 940 ».
 export function printedLine(l, lang) {
   const words = LEVEL_WORDS[lang === 'en' ? 'en' : 'fr'];
   const cefr = l?.cefr && words[l.cefr] ? l.cefr : null;
   const show = cefr && cefr !== 'native' && l.show_cefr !== false;
-  const level = cefr ? `${words[cefr]}${show ? ` (${cefr})` : ''}` : '';
   const exam = typeof l?.exam === 'string' ? l.exam.trim() : '';
-  const parts = [level, exam].filter(Boolean).join(' · ');
+  const level = [cefr ? words[cefr] : '', show ? cefr : '', exam].filter(Boolean).join(', ');
   const name = (lang === 'en' ? l?.label_en : l?.label_fr) || LANGUAGE_NAMES[l?.code]?.[lang] || l?.code || '';
-  return parts ? `${name} — ${parts}` : name;
+  return level ? `${name}${lang === 'en' ? ': ' : ' : '}${level}` : name;
 }

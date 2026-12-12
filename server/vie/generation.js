@@ -4,7 +4,7 @@ import { db } from '../db.js';
 import { emitEvent } from './events.js';
 import { DOCS_DIR, listTemplates, validatedProfile } from './profile.js';
 import { docxText, renderDocx } from './render/docx.js';
-import { GABARITS, buildCvModel, buildLetterModel, modelText, profileGroup, profileInterest } from './render/model.js';
+import { GABARITS, buildCvModel, buildLetterModel, modelText, profileGroup, profileInterest, untranslatedProfile } from './render/model.js';
 import { fitPage, pdfPageCount, pdfText, renderPdf } from './render/pdf.js';
 import { CV_TEMPLATES, LETTER_TEMPLATE } from './render/templates.js';
 import { readZip } from './render/zip.js';
@@ -46,6 +46,7 @@ function cleanItem(x) {
 export function normalizeCv(c) {
   return {
     headline: cleanStr(c?.headline, 140) || '',
+    subtitle: cleanStr(c?.subtitle, 140) || '',
     summary: cleanStr(c?.summary, 900, { multiline: true }) || '',
     experiences: (Array.isArray(c?.experiences) ? c.experiences : []).slice(0, 15)
       .map((e) => ({ ref: cleanStr(e?.ref, 32), bullets: cleanList(e?.bullets, 8, 300) })),
@@ -133,6 +134,7 @@ export function validateGeneration({ profile, offer, body, mode = 'runner', meas
       for (const e of c.experiences) if (!expIds.has(e.ref)) err('unknown_ref', w, e.ref);
       for (const e of c.education) if (!eduIds.has(e.ref)) err('unknown_ref', w, e.ref);
       checkText(`${w}.headline`, c.headline);
+      checkText(`${w}.subtitle`, c.subtitle);
       checkText(`${w}.summary`, c.summary);
       c.experiences.forEach((e, i) => e.bullets.forEach((b) => checkText(`${w}.experiences[${i}]`, b)));
       c.education.forEach((e, i) => e.bullets.forEach((b) => checkText(`${w}.education[${i}]`, b)));
@@ -150,6 +152,9 @@ export function validateGeneration({ profile, offer, body, mode = 'runner', meas
     const en = cv[v].en.experiences.map((e) => e.ref).join(','); // eslint-disable-line security/detect-object-injection
     if (fr !== en) warnings.push({ code: 'fr_en_mismatch', where: `cv.${v}` });
   }
+  // Libellés du profil sans version anglaise : omis des CV anglais. Le
+  // contenu n'y peut rien (c'est le profil) : simple avertissement.
+  for (const u of untranslatedProfile(p)) for (const v of u.variants) warnings.push({ code: 'profile_untranslated', where: `cv.${v}.en`, detail: u.field });
   const a = new Set(cv.model_a.fr.experiences.map((e) => e.ref));
   const b = new Set(cv.model_b.fr.experiences.map((e) => e.ref));
   if (a.size !== b.size || [...a].some((x) => !b.has(x))) warnings.push({ code: 'models_differ', where: 'cv', detail: 'Les modèles A et B ne citent pas les mêmes expériences.' });
@@ -196,6 +201,7 @@ function checkSlots(err, w, c, tpl) {
   const s = tpl.slots;
   if (c.headline.length > s.headline.max) err('text_too_long', `${w}.headline`, `${c.headline.length}/${s.headline.max}`);
   if (c.summary.length > s.summary.max) err('text_too_long', `${w}.summary`, `${c.summary.length}/${s.summary.max}`);
+  if (s.subtitle && c.subtitle.length > s.subtitle.max) err('text_too_long', `${w}.subtitle`, `${c.subtitle.length}/${s.subtitle.max}`);
   if (c.experiences.length > s.experiences.max) err('too_many_entries', `${w}.experiences`, `${c.experiences.length}/${s.experiences.max}`);
   if (c.education.length > s.education.max) err('too_many_entries', `${w}.education`, `${c.education.length}/${s.education.max}`);
   const b = s.bullets;
@@ -317,7 +323,9 @@ export function scheduleRender() {
 }
 
 export function verifyRendered(format, buf, model) {
-  const expected = [model.name, model.kind === 'letter' ? model.subject.split(' — ')[0] : model.headline].filter(Boolean);
+  // Ce que le fichier doit contenir : nom et accroche sous la forme où le
+  // gabarit les imprime (capitales du modèle A, « NOM PRÉNOM » du B).
+  const expected = (model.kind === 'letter' ? [model.name, model.subject.split(' — ')[0]] : model.verify || [model.name, model.headline]).filter(Boolean);
   if (format === 'docx') {
     const z = readZip(buf);
     const xml = z.read('word/document.xml');

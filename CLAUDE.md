@@ -111,6 +111,12 @@ Single-process Node app:
   CV : la veille remplit des EMPLACEMENTS (`render/templates.js`, exposés dans le
   contexte) ; le site impose l'ordre antichronologique, imprime langues/dates/lieux
   depuis le profil et mesure UNE page (`pdf.js#fitPage`, échelles 1→0,85).
+  Gabarits A (bande latérale) et B (dates à gauche) calqués sur mes CV d'origine,
+  positions mesurées en dur. Photo privée (`photo.js`, octets vérifiés, servie
+  derrière la garde) ; la veille ne voit ni photo, ni nationalité, ni naissance,
+  ni coordonnées, et son brouillon de profil ne peut pas les effacer (`keepHidden`).
+  Mots-clés : `mission.keywords` de la veille, sinon tirés de `mission.skills`
+  (`review.js#offerKeywords`), comparés par mot entier.
   L'aperçu rejoue en SVG la liste d'affichage du moteur PDF (pas de second calcul).
   Version corrigée à la main = « à vérifier », relue par la veille (`review.js`),
   qui rend un avis et n'écrit rien d'autre. Profil saisi par formulaire

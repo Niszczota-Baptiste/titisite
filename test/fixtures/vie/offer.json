@@ -10,7 +10,7 @@
     "country": "JP",
     "city": "Tokyo",
     "contract": { "vie_verified": true, "domain": "Informatique", "job_type": "Développement logiciel", "remote": null },
-    "mission": { "summary": "Développer des outils web pour les équipes commerciales.", "tasks": ["Développer des API Node.js", "Maintenir une interface React"], "skills": ["JavaScript", "React", "Node.js"] },
+    "mission": { "summary": "Développer des outils web pour les équipes commerciales.", "tasks": ["Développer des API Node.js", "Maintenir une interface React"], "skills": ["JavaScript", "React", "Node.js"], "keywords": ["JavaScript", "React", "Node.js", "API REST"] },
     "dates": { "published": "2026-12-01", "deadline": "2027-01-15", "start": "2027-03-01" },
     "duration": { "months": 12, "start": "2027-03-01", "end": null },
     "languages": [

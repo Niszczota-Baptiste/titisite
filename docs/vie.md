@@ -245,28 +245,48 @@ Le site met en page lui-même ; la veille ne fournit que du **contenu dans des
 emplacements**. `GET /runner/context` les décrit (`cv_templates`, schéma
 `vie-cv-templates/1`, source `server/vie/render/templates.js`) :
 
+Les deux gabarits reproduisent mes deux CV d'origine, mesurés sur leurs PDF :
+
+- **Modèle A — bande latérale** : bande bleue `#3F3CEB` à gauche (photo,
+  coordonnées, langues, intérêts, engagements associatifs), colonne principale
+  avec le NOM en capitales, le prénom, l'intitulé en capitales et un
+  **sous-titre** (les technologies). Pas de résumé dans l'original.
+- **Modèle B — dates à gauche** : en-tête photo + « NOM PRÉNOM », lignes
+  d'informations, puis sections en capitales soulignées d'un filet, dates en
+  italique dans une colonne à gauche, « Langues et compétences » en fin.
+
 | Emplacement | Modèle A | Modèle B | Lettre |
 |---|---|---|---|
-| Accroche | 90 car. | 90 car. | objet |
-| Résumé | 420 car. | 420 car. | — |
+| Accroche | 90 car. (court conseillé, capitales) | 90 car. | objet |
+| Sous-titre | 70 car. | — | — |
+| Résumé | 420 car. (facultatif) | 420 car. | — |
 | Expériences | 5 au plus, 3 puces chacune, 13 en tout, 160 car. | 5, 3 puces, 11 en tout, 140 car. | — |
 | Formations | 3, 2 puces de 120 car. | 3, 1 puce de 110 car. | — |
 | Compétences | 4 groupes × 8 | 4 groupes × 8 | — |
-| Centres d'intérêt | 4 | 4 | — |
+| Centres d'intérêt | 4 | 4 (facultatif) | — |
 | Paragraphes | — | — | 2 à 5, 900 car. |
 
 Ce que le site remplit seul, à partir du profil validé, et que la veille ne
-peut pas écrire : nom, coordonnées, intitulés, employeurs, lieux, dates et
-**langues**. Conséquences :
+peut pas écrire : nom, **photo**, coordonnées (adresse, permis, liens),
+nationalité et date de naissance (B, seulement si je l'ai demandé),
+intitulés, employeurs, lieux, dates, **langues** et engagements associatifs
+(A). Conséquences :
 
 - **Ordre antichronologique imposé** : expériences et formations sont triées
   par date de fin (en cours d'abord), puis de début, quel que soit l'ordre du
   contenu (`model.js#byRecency`).
 - **Langues traduites** : le profil garde un niveau normalisé (`cefr` :
-  `native`, `C2`…`A1`) et une certification (`exam`) ; le CV imprime
-  « Anglais — Courant · TOEIC 940 » ou « English — Fluent · TOEIC 940 »
-  (`languages.js`). Le code CECRL n'apparaît que si je l'ai demandé
+  `native`, `C2`…`A1`) et une certification (`exam`) ; le modèle A imprime
+  « Anglais : Courant, TOEIC 940 » / « English: Fluent, TOEIC 940 », le
+  modèle B une phrase « Français natif ; anglais courant (TOEIC 940) ;
+  coréen et japonais débutants. » (`languages.js#languageSentence`). Le code CECRL n'apparaît que si je l'ai demandé
   (`show_cefr`) ; la note privée (`evidence`) n'est **jamais** imprimée.
+- **Dates comme mes modèles** : « Avr. 2026 - aujourd’hui » (A, « à ce
+  jour » sur B), « Janv. - sept. 2025 » dans une même année, « Apr 2026 -
+  present » en anglais (`model.js#period`).
+- **Profil non traduit** : en anglais, un permis, une nationalité ou un
+  engagement sans libellé EN n'est pas imprimé en français ; l'éditeur le
+  signale (`profile_untranslated`).
 - **Une page** : `pdf.js#fitPage` mesure le document à l'échelle 1, puis
   0,96 / 0,92 / 0,88 / 0,85 (police, interlignes et marges ensemble). Si même
   0,85 déborde, la version est refusée avec le nombre de lignes en trop. Le
@@ -275,7 +295,8 @@ peut pas écrire : nom, coordonnées, intitulés, employeurs, lieux, dates et
 - **Aperçu fidèle** : le moteur enregistre ce qu'il dessine (texte, position,
   police, couleur, filets) et l'interface le rejoue en SVG
   (`layoutPreview`) — il n'y a pas de second calcul de mise en page côté
-  navigateur.
+  navigateur. Ce qui déborde reste visible sous une ligne « bas de la
+  page ».
 
 ## Corriger à la main et faire vérifier
 
@@ -297,20 +318,39 @@ Aperçu » sur téléphone), recalculé ~0,6 s après la frappe
   rend `{ verdict: ok|adjust|mismatch, summary, points[], missing[],
   suggestions[] }`, affiché sous l'éditeur. Elle **ne modifie rien**.
 - Un contrôle automatique accompagne chaque aperçu : mots-clés de l'annonce
-  (`mission.skills`) présents ou absents du texte, correspondance exacte.
+  présents ou absents du texte (`review.js#keywordCoverage`). Les mots-clés
+  sont **courts** : la veille les donne dans `mission.keywords` ; à défaut,
+  le site les tire de `mission.skills` (une compétence courte est gardée
+  telle quelle ; d'une phrase, on garde la liste entre parenthèses et les
+  noms techniques — « Power BI », « Node.js », « C# »). La correspondance se
+  fait par mot entier, accents et casse ignorés : « Java » n'est pas trouvé
+  dans « JavaScript ».
 - **Redemander une vérification** (`POST /api/vie/generations/:id/review-request`)
   relance la relecture d'une version déjà relue.
 
 ## Profil : le formulaire
 
-**Réglages → Profil de référence** est un formulaire : identité,
-coordonnées, langues (langue, niveau à choisir, certification, note privée,
+**Réglages → Profil de référence** est un formulaire : identité (photo,
+nationalité FR/EN, date de naissance + « né/née », case « imprimer sur le
+modèle B »), coordonnées (adresse, code postal, ville, permis FR/EN, liens
+dont le libellé est imprimé tel quel), langues (langue, niveau à choisir, certification, note privée,
 case « afficher le code CECRL », ligne imprimée en FR et en EN sous chaque
 langue), expériences et formations (lieu et intitulé FR/EN, dates AAAA-MM,
 faits un par ligne), compétences (nom du groupe FR **et EN**), centres
-d'intérêt FR/EN, certifications, garde-fous. Le JSON reste accessible sous
+d'intérêt FR/EN, engagements associatifs (structure, rôle et description
+FR/EN), certifications, garde-fous. Le JSON reste accessible sous
 « Avancé », mais il n'y a plus à y toucher. Enregistrer crée un brouillon ;
 le valider le rend utilisable par le score et les documents.
+
+**Photo** : `POST /api/vie/profile/photo` (propriétaire seulement) reconnaît
+l'image à ses octets (JPEG, PNG, WebP — pas de SVG), la recadre en 3:4
+(600 × 800, cadrage sur le visage par `sharp.strategy.attention`), la
+réencode en JPEG sans métadonnées et la range sous `uploads/vie/photos/`
+(mode 600). Elle est servie par `GET /api/vie/profile/photo/:id` derrière la
+garde, `Cache-Control: private, no-store`. La veille ne reçoit ni la photo,
+ni la nationalité, ni la date de naissance, ni les coordonnées ; un
+brouillon de profil qu'elle propose ne peut pas les effacer
+(`profile.js#keepHidden`).
 
 `src/components/vie/levels.js` est le miroir d'affichage de
 `server/vie/languages.js` (même tables, même phrase) ; un test vérifie que

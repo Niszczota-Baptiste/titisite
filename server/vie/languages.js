@@ -61,12 +61,45 @@ export function languageName(l, lang) {
   return (lang === 'en' ? l?.label_en : l?.label_fr) || LANGUAGE_NAMES[l?.code]?.[lang] || l?.label_fr || l?.label_en || l?.code || '';
 }
 
-// « English — Fluent (C1) · TOEIC 940 » / « Coréen — Débutant ».
+// Ligne du modèle A : « Anglais : Courant, TOEIC 940 » / « English: Fluent,
+// C1, TOEIC 950 » / « Coréen : Débutant ».
 export function languageLine(l, lang) {
   const f = languageFacts(l);
   const words = LEVEL_WORDS[lang === 'en' ? 'en' : 'fr'];
-  const level = f.cefr ? `${words[f.cefr]}${f.show_cefr ? ` (${f.cefr})` : ''}` : '';
-  const parts = [level, f.exam].filter(Boolean).join(' · ');
+  const level = [f.cefr ? words[f.cefr] : '', f.show_cefr ? f.cefr : '', f.exam].filter(Boolean).join(', ');
   const name = languageName(l, lang);
-  return { name, level: parts, text: parts ? `${name} — ${parts}` : name, rank: f.rank };
+  return { name, level, text: level ? `${name}${lang === 'en' ? ': ' : ' : '}${level}` : name, rank: f.rank };
+}
+
+// Phrase du modèle B : « Français natif ; anglais courant (TOEIC 940) ;
+// espagnol B1 ; coréen et japonais débutants. » — « Native French; fluent
+// English (TOEIC 940); Spanish B1; beginner Korean and Japanese. » Deux
+// langues voisines de même niveau, sans certification, se regroupent.
+const ADJ = {
+  fr: { native: ['natif', 'natifs'], C2: ['bilingue', 'bilingues'], C1: ['courant', 'courants'], B2: ['avancé', 'avancés'], B1: ['intermédiaire', 'intermédiaires'], A2: ['(notions)', '(notions)'], A1: ['débutant', 'débutants'] },
+  en: { native: 'native', C2: 'proficient', C1: 'fluent', B2: 'upper-intermediate', B1: 'intermediate', A2: 'elementary', A1: 'beginner' },
+};
+export function languageSentence(list, lang) {
+  const en = lang === 'en';
+  const groups = [];
+  for (const l of list) {
+    const f = languageFacts(l);
+    const key = f.exam ? null : `${f.cefr}|${f.show_cefr}`;
+    const prev = groups[groups.length - 1];
+    const name = languageName(l, lang);
+    if (key && prev && prev.key === key) prev.names.push(name);
+    else groups.push({ key, names: [name], f });
+  }
+  const and = en ? ' and ' : ' et ';
+  const parts = groups.map(({ names, f }) => {
+    const n = names.map((x) => (en ? x : x.toLowerCase()));
+    const who = n.length > 1 ? `${n.slice(0, -1).join(', ')}${and}${n[n.length - 1]}` : n[0];
+    const exam = f.exam ? ` (${f.exam})` : '';
+    if (!f.cefr) return `${who}${exam}`;
+    if (f.show_cefr) return `${who} ${f.cefr}${exam}`;
+    if (en) return `${ADJ.en[f.cefr]} ${who}${exam}`;
+    return `${who} ${ADJ.fr[f.cefr][n.length > 1 ? 1 : 0]}${exam}`;
+  });
+  const s = parts.join(en ? '; ' : ' ; ');
+  return s ? `${s.charAt(0).toUpperCase()}${s.slice(1)}.` : '';
 }

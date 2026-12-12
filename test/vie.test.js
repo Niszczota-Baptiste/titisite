@@ -97,6 +97,45 @@ describe('profil, import, notification', () => {
     assert.ok(!JSON.stringify(ctx.json).includes(p.contact.email));
   });
 
+  test('photo et champs personnels : propriétaire seul, jamais transmis à la veille, jamais effacés par elle', async () => {
+    const sharp = (await import('sharp')).default;
+    const png = await sharp({ create: { width: 500, height: 500, channels: 3, background: '#557799' } }).png().toBuffer();
+    const fd = (buf, type = 'image/png', name = 'photo.png') => { const f = new FormData(); f.append('file', new Blob([buf], { type }), name); return f; };
+    assert.equal((await owner.post('/api/vie/profile/photo', { body: fd(png) })).status, 403, 'en-tête anti-CSRF exigé');
+    assert.equal((await member.post('/api/vie/profile/photo', { body: fd(png), ...W })).status, 403);
+    const fake = await owner.post('/api/vie/profile/photo', { body: fd(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'image/png'), ...W });
+    assert.equal(fake.status, 415, 'reconnue à ses octets, pas à son type déclaré');
+    const up = await owner.post('/api/vie/profile/photo', { body: fd(png), ...W });
+    assert.equal(up.status, 201, up.text);
+    assert.deepEqual([up.json.width, up.json.height], [600, 800]);
+    const id = up.json.photo_id;
+    const img = await owner.get(`/api/vie/profile/photo/${id}`, { raw: true });
+    assert.equal(img.status, 200);
+    assert.equal(img.headers.get('content-type'), 'image/jpeg');
+    assert.match(img.headers.get('cache-control'), /private.*no-store/);
+    assert.equal(img.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal((await member.get(`/api/vie/profile/photo/${id}`)).status, 403);
+    assert.equal((await anon.get(`/api/vie/profile/photo/${id}`)).status, 401);
+    assert.equal((await owner.get('/api/vie/profile/photo/..%2F..%2Fdata.sqlite')).status, 404);
+
+    const p = fx('profile');
+    p.identity = { ...p.identity, photo_id: id, nationality_fr: 'Nationalité française', birth_date: '2001-10-11', show_personal: true };
+    const d = await owner.put('/api/vie/profile/draft', { body: { data: p }, ...W });
+    assert.equal((await owner.post('/api/vie/profile/validate', { body: { version: d.json.draft_version }, ...W })).status, 200);
+    const ctx = await anon.get('/api/vie/runner/context', svc(runnerToken));
+    const seen = JSON.stringify(ctx.json);
+    for (const v of [id, 'Nationalité française', '2001-10-11', p.contact.email]) assert.ok(!seen.includes(v), v);
+    // La veille propose un profil (sans ce qu'elle ne voit pas) : le brouillon garde tout.
+    const draft = await runnerCall('put', '/profile-draft', { data: ctx.json.profile.data });
+    assert.equal(draft.status, 200, draft.text);
+    const state = (await owner.get('/api/vie/profile')).json;
+    assert.equal(state.draft.version, draft.json.draft_version);
+    assert.equal(state.draft.data.identity.photo_id, id);
+    assert.equal(state.draft.data.identity.birth_date, '2001-10-11');
+    assert.equal(state.draft.data.contact.email, p.contact.email);
+    assert.equal((await owner.post('/api/vie/profile/validate', { body: { version: draft.json.draft_version }, ...W })).status, 200);
+  });
+
   test('associer un appareil : code court, jeton d\'appareil, cible push', async () => {
     const code = await owner.post('/api/vie/access/pairing-code', W);
     assert.equal(code.status, 201);
@@ -330,9 +369,10 @@ describe('profil, import, notification', () => {
     const pv = await owner.post(`/api/vie/offers/${offerId}/preview`, { body: { doc: 'cv.model_a.en', content }, ...W });
     assert.equal(pv.status, 200, pv.text);
     assert.equal(pv.json.layout.fit.pages, 1);
-    const text = pv.json.layout.pages[0].items.map((i) => i.t).join(' ');
-    assert.ok(text.includes('web tools for sales teams'));
-    assert.ok(text.includes('English — Fluent (C1) · TOEIC 950'), text);
+    const text = pv.json.layout.pages[0].items.map((i) => i.t).join(' ').replace(/\s+/g, ' ');
+    // Modèle A : l'accroche en capitales, les langues dans la bande latérale.
+    assert.ok(text.includes('WEB TOOLS FOR SALES TEAMS'), text);
+    assert.ok(text.includes('English:') && text.includes('Fluent, C1, TOEIC 950'), text);
     assert.ok(!text.includes('débutant'), 'la note privée n\'est jamais imprimée');
     assert.ok(Array.isArray(pv.json.coverage.missing));
     assert.equal((await owner.post(`/api/vie/offers/${offerId}/preview`, { body: { doc: 'cv.model_z.en', content }, ...W })).status, 422);

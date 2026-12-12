@@ -24,6 +24,7 @@ import {
 import {
   TEMPLATE_SLOTS, listTemplates, profileState, saveDraft, storeOriginal, templateFile, validateDraft,
 } from '../vie/profile.js';
+import { PHOTO_MAX, readPhoto, storePhoto } from '../vie/photo.js';
 import { pushProvider } from '../vie/push.js';
 import { reminderState } from '../vie/reminder.js';
 import { finishRun, idempotent, listRuns, runnerContext, startRun } from '../vie/runner.js';
@@ -299,6 +300,24 @@ owner.post('/profile/validate', h((req, res) => {
   const v = intParam(req.body?.version);
   if (!v) return res.status(422).json({ error: 'invalid_version', field: 'version' });
   return res.json({ validated: validateDraft(req.vieOwnerId, v) });
+}));
+
+// Photo du CV : envoyée ici, recadrée et stockée sous uploads/vie/photos ; le
+// profil n'en garde que l'identifiant. Lue par le seul propriétaire (aperçu).
+const uploadPhoto = multer({ storage: multer.memoryStorage(), limits: { fileSize: PHOTO_MAX, files: 1, fields: 2 } });
+owner.post('/profile/photo', limiter(20), uploadPhoto.single('file'), h(async (req, res) => {
+  if (!req.file) return res.status(422).json({ error: 'file_required' });
+  return res.status(201).json(await storePhoto(req.file.buffer));
+}));
+owner.get('/profile/photo/:id', h((req, res) => {
+  const body = readPhoto(req.params.id);
+  if (!body) return res.status(404).json({ error: 'not_found' });
+  res.setHeader('Content-Type', 'image/jpeg');
+  res.setHeader('Content-Length', body.length);
+  res.setHeader('Content-Disposition', 'inline; filename="photo.jpg"');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  return res.end(body);
 }));
 
 owner.get('/templates', h((req, res) => res.json(listTemplates(req.vieOwnerId))));

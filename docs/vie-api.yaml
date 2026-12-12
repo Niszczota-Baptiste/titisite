@@ -133,6 +133,11 @@ components:
                 summary: { type: string, maxLength: 2000 }
                 tasks: { type: array, items: { type: string }, maxItems: 20 }
                 skills: { type: array, items: { type: string }, maxItems: 30 }
+                keywords:
+                  type: array
+                  maxItems: 25
+                  description: Termes COURTS de l'annonce (« Power BI », « SQL »), 40 car. au plus ; sans eux, le site les tire de `skills`.
+                  items: { type: string, maxLength: 40 }
             dates:
               type: object
               description: Publication, échéance et début restent DISTINCTES.
@@ -246,8 +251,9 @@ components:
     Cv:
       type: object
       properties:
-        headline: { type: string }
-        summary: { type: string }
+        headline: { type: string, description: 'Modèle A : imprimé en capitales, court (≤ 45 car. conseillés).' }
+        subtitle: { type: string, maxLength: 70, description: 'Modèle A seulement : une ligne de 2 à 4 technologies de l''offre présentes dans le profil. Ignoré sur B.' }
+        summary: { type: string, description: 'Facultatif sur A (le modèle d''origine n''en a pas).' }
         experiences:
           type: array
           items: { type: object, properties: { ref: { type: string }, bullets: { type: array, items: { type: string } } } }
@@ -406,7 +412,7 @@ paths:
         state (open | applied | archived — applied couvre aussi entretien, proposition, refus et désistement ;
         archived = écartée par moi) et wanted (true : non retenue par la veille mais marquée « Intéressante » —
         à adapter comme une offre retenue). cv_templates : emplacements et limites des modèles A et B et de la
-        lettre (`vie-cv-templates/1`), et ce que le site remplit seul (identité, dates, lieux, langues).
+        lettre (`vie-cv-templates/1`), et ce que le site remplit seul (identité, photo, coordonnées, dates, lieux, langues, engagements). Le profil n'y porte ni coordonnées, ni éligibilité, ni photo, nationalité ou date de naissance.
         reviews[] : versions corrigées par moi qui attendent une relecture (generation_id, offer_id, version,
         requested_at) — à traiter par review-material puis review.
       security: [{ runner: [] }]

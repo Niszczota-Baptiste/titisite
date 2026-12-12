@@ -21,7 +21,9 @@ function ownHosts(env = process.env) {
   return hosts;
 }
 
-export function safeExternalUrl(raw, env = process.env) {
+// `allowOwn` : le lien vers ce site lui-même est refusé pour une annonce, mais
+// légitime sur un CV (mon site personnel).
+export function safeExternalUrl(raw, env = process.env, { allowOwn = false } = {}) {
   if (typeof raw !== 'string') return null;
   const s = raw.trim();
   if (!s || s.length > 2000) return null;
@@ -33,7 +35,7 @@ export function safeExternalUrl(raw, env = process.env) {
   if (!host || !host.includes('.')) return null;
   if (net.isIP(host.replace(/^\[|\]$/g, ''))) return null;
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return null;
-  if (ownHosts(env).has(host)) return null;
+  if (!allowOwn && ownHosts(env).has(host)) return null;
   for (const key of u.searchParams.keys()) if (AUTH_PARAMS.test(key)) return null;
   u.hash = u.hash.length > 200 ? '' : u.hash;
   return u.toString();

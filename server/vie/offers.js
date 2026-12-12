@@ -49,7 +49,7 @@ function normalizeOffer(o, source) {
       vie_verified: o.contract?.vie_verified === true,
       domain: str(o.contract?.domain, 120), job_type: str(o.contract?.job_type, 120), remote: str(o.contract?.remote, 120),
     },
-    mission: { summary: ml(o.mission?.summary, 2000), tasks: cleanList(o.mission?.tasks, 20, 300), skills: cleanList(o.mission?.skills, 30, 80) },
+    mission: { summary: ml(o.mission?.summary, 2000), tasks: cleanList(o.mission?.tasks, 20, 300), skills: cleanList(o.mission?.skills, 30, 80), keywords: cleanList(o.mission?.keywords, 25, 40) },
     dates: { published: cleanDate(o.dates?.published), deadline: cleanDate(o.dates?.deadline), start: cleanDate(o.dates?.start) },
     duration: { months: cleanInt(o.duration?.months, 1, 36), start: cleanDate(o.duration?.start), end: cleanDate(o.duration?.end) },
     languages: langs,

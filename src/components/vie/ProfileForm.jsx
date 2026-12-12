@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { api } from '../../api/client';
 import { LANGUAGE_NAMES, LEVEL_OPTIONS, printedLine } from './levels';
+import { errText } from './ui';
 
 // Formulaire du profil de référence : il ÉCRIT le JSON du profil, que je n'ai
 // plus à toucher. Niveaux de langue par liste fermée (le CV les imprime
@@ -16,6 +18,45 @@ const nextId = (list, prefix) => {
 const lines = (s) => String(s || '').split('\n').map((x) => x.trim()).filter(Boolean);
 const csv = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
 const YM = /^\d{4}$|^\d{4}-\d{2}$/;
+
+// Photo du CV : envoyée au serveur (recadrée en portrait 3:4, stockage privé) ;
+// le profil n'en garde que l'identifiant. Jamais envoyée à la veille.
+function PhotoField({ id, onChange }) {
+  const input = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const pick = async (file) => {
+    if (!file) return;
+    setBusy(true); setMsg(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const r = await api.vie.uploadPhoto(fd);
+      onChange({ photo_id: r.photo_id });
+    } catch (e) { setMsg(errText(e)); } finally { setBusy(false); if (input.current) input.current.value = ''; }
+  };
+  return (
+    <div className="vie-row" style={{ alignItems: 'flex-start', gap: 12 }}>
+      <div style={{ width: 72, height: 96, borderRadius: 4, overflow: 'hidden', background: 'rgba(255,255,255,0.06)', flex: '0 0 auto', display: 'grid', placeItems: 'center' }}>
+        {id.photo_id ? <img src={api.vie.photoUrl(id.photo_id)} alt="Photo du CV" width={72} height={96} style={{ objectFit: 'cover', display: 'block' }} /> : <span className="vie-small vie-muted">Aucune</span>}
+      </div>
+      <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => pick(e.target.files?.[0])} />
+        <div className="vie-row">
+          <button type="button" className="vie-mini" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Envoi…' : id.photo_id ? 'Changer la photo' : 'Ajouter une photo'}</button>
+          {id.photo_id && <button type="button" className="vie-mini" onClick={() => onChange({ photo_id: null })}>Retirer</button>}
+        </div>
+        {id.photo_id && (
+          <label className="vie-small" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input type="checkbox" checked={id.show_photo !== false} onChange={(e) => onChange({ show_photo: e.target.checked })} /> Imprimer la photo sur les CV
+          </label>
+        )}
+        <span className="vie-small vie-muted">JPEG, PNG ou WebP, 8 Mo au plus. Recadrée en portrait, gardée en privé.</span>
+        {msg && <span className="vie-small" role="alert">{msg}</span>}
+      </div>
+    </div>
+  );
+}
 
 function Field({ label, children, hint, wide }) {
   return (
@@ -180,14 +221,49 @@ export function ProfileForm({ value, facts = [], onChange }) {
           <Field label="Titre (FR)"><Text value={id.headline_fr} onChange={(v) => set({ identity: { ...id, headline_fr: v } })} /></Field>
           <Field label="Titre (EN)"><Text value={id.headline_en} onChange={(v) => set({ identity: { ...id, headline_en: v } })} /></Field>
         </div>
+        <PhotoField id={id} onChange={(patch) => set({ identity: { ...id, ...patch } })} />
+        <div className="vie-grid2">
+          <Field label="Nationalité (FR / EN)" hint="Imprimée telle quelle : « Nationalité française » / « French nationality ».">
+            <div className="vie-pair">
+              <Text value={id.nationality_fr} onChange={(v) => set({ identity: { ...id, nationality_fr: v } })} placeholder="Nationalité française" />
+              <Text value={id.nationality_en} onChange={(v) => set({ identity: { ...id, nationality_en: v } })} placeholder="French nationality" />
+            </div>
+          </Field>
+          <Field label="Date de naissance">
+            <div className="vie-pair">
+              <Text type="date" value={id.birth_date} onChange={(v) => set({ identity: { ...id, birth_date: v || null } })} />
+              <select className="vie-select" aria-label="Accord" value={id.born_fr || 'né'} onChange={(e) => set({ identity: { ...id, born_fr: e.target.value } })}>
+                <option value="né">Né le</option>
+                <option value="née">Née le</option>
+              </select>
+            </div>
+          </Field>
+        </div>
+        <label className="vie-small" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <input type="checkbox" checked={id.show_personal === true} onChange={(e) => set({ identity: { ...id, show_personal: e.target.checked } })} />
+          Imprimer nationalité et date de naissance (modèle B, sous l&apos;intitulé)
+        </label>
       </Section>
 
       <Section title="Coordonnées" hint="Imprimées en tête de chaque document ; jamais envoyées à la veille.">
         <div className="vie-grid2">
           <Field label="E-mail"><Text type="email" value={c.email} onChange={(v) => set({ contact: { ...c, email: v } })} /></Field>
           <Field label="Téléphone"><Text type="tel" value={c.phone} onChange={(v) => set({ contact: { ...c, phone: v } })} /></Field>
-          <Field label="Ville"><Text value={c.city} onChange={(v) => set({ contact: { ...c, city: v } })} /></Field>
+          <Field label="Adresse (rue)"><Text value={c.address} onChange={(v) => set({ contact: { ...c, address: v } })} placeholder="95 avenue de Deauville" /></Field>
+          <Field label="Code postal et ville">
+            <div className="vie-pair">
+              <Text value={c.postcode} onChange={(v) => set({ contact: { ...c, postcode: v } })} placeholder="62520" inputMode="numeric" style={{ flex: '0 0 30%' }} />
+              <Text value={c.city} onChange={(v) => set({ contact: { ...c, city: v } })} placeholder="Le Touquet-Paris-Plage, France" />
+            </div>
+          </Field>
+          <Field label="Permis (FR / EN)" hint="Une ligne du modèle A : « Permis B » / « Driving licence (B) ».">
+            <div className="vie-pair">
+              <Text value={c.license_fr} onChange={(v) => set({ contact: { ...c, license_fr: v } })} placeholder="Permis B" />
+              <Text value={c.license_en} onChange={(v) => set({ contact: { ...c, license_en: v } })} placeholder="Driving licence (B)" />
+            </div>
+          </Field>
         </div>
+        <p className="vie-small vie-muted" style={{ margin: 0 }}>Liens : le libellé est imprimé tel quel (« baptiste-niszczota.com », « LinkedIn : Prénom Nom »).</p>
         {(c.links || []).map((l, i) => (
           <div key={i} className="vie-pair">
             <Text value={l.label} placeholder="LinkedIn" onChange={(v) => set({ contact: { ...c, links: c.links.map((x, j) => (j === i ? { ...x, label: v } : x)) } })} />
@@ -241,6 +317,26 @@ export function ProfileForm({ value, facts = [], onChange }) {
             <Text value={x.label_fr} placeholder="Course à pied" aria-label={`Centre d'intérêt ${i + 1} (FR)`} onChange={(v) => set({ interests: interests.map((y, j) => (j === i ? { ...y, label_fr: v } : y)) })} />
             <Text value={x.label_en} placeholder="Running" aria-label={`Centre d'intérêt ${i + 1} (EN)`} onChange={(v) => set({ interests: interests.map((y, j) => (j === i ? { ...y, label_en: v || null } : y)) })} />
             <Remove onClick={() => set({ interests: interests.filter((_, j) => j !== i) })} label="Retirer ce centre d'intérêt" />
+          </div>
+        ))}
+      </Section>
+
+      <Section title="Engagements associatifs" hint="Modèle A, dans la bande latérale (les trois premiers). Sans version anglaise, omis du CV anglais."
+        onAdd={() => set({ engagements: [...list('engagements'), { id: nextId(list('engagements'), 'eng'), org: '', role_fr: '', role_en: '', description_fr: '', description_en: '' }] })} addLabel="engagement">
+        {list('engagements').map((e, i) => (
+          <div key={e.id || i} className="vie-card">
+            <div className="vie-grid2">
+              <Field label="Association"><Text value={e.org} onChange={(v) => setItem('engagements', i, { ...e, org: v })} placeholder="Junia Alumni" /></Field>
+              <Field label="Rôle (FR / EN)">
+                <div className="vie-pair">
+                  <Text value={e.role_fr} onChange={(v) => setItem('engagements', i, { ...e, role_fr: v })} placeholder="Trésorier" />
+                  <Text value={e.role_en} onChange={(v) => setItem('engagements', i, { ...e, role_en: v })} placeholder="Treasurer" />
+                </div>
+              </Field>
+              <Field label="Description (FR)" wide><Text value={e.description_fr} onChange={(v) => setItem('engagements', i, { ...e, description_fr: v })} placeholder="Gestion budgétaire et événements de rencontre." /></Field>
+              <Field label="Description (EN)" wide><Text value={e.description_en} onChange={(v) => setItem('engagements', i, { ...e, description_en: v })} placeholder="Budget management and networking events." /></Field>
+            </div>
+            <div className="vie-row" style={{ justifyContent: 'flex-end' }}><Remove onClick={() => removeItem('engagements', i)} label="Retirer cet engagement" /></div>
           </div>
         ))}
       </Section>
