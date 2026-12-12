@@ -11,7 +11,9 @@ import {
   buildDownload, claimJobs, converterState, documentById, failJob, generationsFor, jobSource, manifest, parseSelection,
   pickGeneration, planDownload, planOut, sendFile, storeJobResult, syncPagesState,
 } from '../vie/documents.js';
-import { createGeneration } from '../vie/generation.js';
+import { createGeneration, createOwnerGeneration } from '../vie/generation.js';
+import { autoCheck, editorState, previewDocument } from '../vie/editor.js';
+import { requestReview, reviewOut, storeReview } from '../vie/review.js';
 import { emitSync } from '../vie/events.js';
 import {
   FILTERS, getOfferRow, importOffer, listOffers, normalizeImport, offerView, overview, recordCheck, stats,
@@ -108,6 +110,24 @@ runner.get('/generations/:id', h((req, res) => {
   const docs = db.prepare(`SELECT kind, variant, lang, format, status, error FROM vie_documents WHERE generation_id = ?`).all(g.id);
   return res.json({ ...g, documents: docs });
 }));
+
+// Relecture d'une version « à vérifier » : contenu, annonce et contrôle
+// automatique ; puis l'avis. Jamais de coordonnées (injectées au rendu).
+runner.get('/generations/:id/review-material', h((req, res) => {
+  const g = db.prepare(`SELECT * FROM vie_generations WHERE id = ? AND owner_id = ?`).get(String(req.params.id), req.vieOwnerId);
+  if (!g) return res.status(404).json({ error: 'not_found' });
+  const offer = JSON.parse(db.prepare(`SELECT data FROM vie_offers WHERE id = ?`).get(g.offer_id)?.data || '{}');
+  return res.json({
+    generation: { id: g.id, offer_id: g.offer_id, version: g.version, source: g.source || 'runner', profile_version: g.profile_version, base_generation_id: g.base_generation_id || null },
+    review: reviewOut(g),
+    offer,
+    content: JSON.parse(g.content || '{}'),
+    warnings: JSON.parse(g.validation || '{}').warnings || [],
+    auto_check: autoCheck(req.vieOwnerId, g, offer),
+  });
+}));
+
+runner.post('/generations/:id/review', idempotent(h((req, res) => res.json(storeReview(req.vieOwnerId, req.params.id, req.body)))));
 
 vieRouter.use('/runner', runner);
 
@@ -247,6 +267,24 @@ owner.get('/generations/:id/manifest', h((req, res) => {
   if (!m) return res.status(404).json({ error: 'not_found' });
   return res.json(m);
 }));
+
+// Éditeur : contenu d'une version, aperçu fidèle, nouvelle version à la
+// main (marquée « à vérifier »), demande de relecture par la veille.
+owner.get('/generations/:id/editor', h((req, res) => res.json(editorState(req.vieOwnerId, idParam(req.params.id)))));
+
+owner.post('/offers/:id/preview', limiter(90), h((req, res) => {
+  const row = getOfferRow(req.vieOwnerId, req.params.id);
+  if (!row) return res.status(404).json({ error: 'not_found' });
+  return res.json(previewDocument(req.vieOwnerId, row, { doc: req.body?.doc, content: req.body?.content }));
+}));
+
+owner.post('/offers/:id/generations', limiter(20), h((req, res) => {
+  const row = getOfferRow(req.vieOwnerId, req.params.id);
+  if (!row) return res.status(404).json({ error: 'not_found' });
+  return res.status(201).json(createOwnerGeneration(req.vieOwnerId, row, req.body));
+}));
+
+owner.post('/generations/:id/review-request', h((req, res) => res.json(requestReview(req.vieOwnerId, idParam(req.params.id)))));
 
 owner.get('/settings', h((req, res) => res.json({ settings: getSettings(req.vieOwnerId), reminder: reminderState(req.vieOwnerId) })));
 owner.put('/settings', h((req, res) => {

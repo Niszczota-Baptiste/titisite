@@ -216,6 +216,13 @@ components:
         Exemple complet dans test/fixtures/vie/generation.json. Chaque élément
         renvoie par `ref` au profil validé ; aucun chiffre absent du profil ou
         de l'offre, aucun gabarit, aucune coordonnée (le rendu les injecte).
+        Les limites des emplacements sont dans `context.cv_templates`
+        (schéma `vie-cv-templates/1`) ; chaque document doit tenir sur une
+        page (`too_long`). L'ordre des expériences et formations est celui du
+        site (antichronologique), pas celui du contenu. Dans un document
+        anglais, `skills[].group` et les centres d'intérêt doivent être en
+        anglais (`untranslated` sinon) : reprendre `group_en` / `label_en` du
+        profil quand ils existent.
       properties:
         profile_version: { type: integer }
         cv:
@@ -263,6 +270,33 @@ components:
         salutation: { type: string }
         paragraphs: { type: array, items: { type: string } }
         closing: { type: string }
+    Review:
+      type: object
+      required: [verdict, summary]
+      description: >-
+        Avis de la veille sur une version que j'ai corrigée à la main. Un texte,
+        jamais une modification : le site n'écrit rien d'autre que l'avis.
+      properties:
+        verdict: { type: string, enum: [ok, adjust, mismatch], description: 'ok = cohérent avec l''offre ; adjust = à retoucher ; mismatch = décalé avec l''offre' }
+        summary: { type: string, maxLength: 800 }
+        points:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [text]
+            properties:
+              level: { type: string, enum: [ok, warn, bad] }
+              where: { type: string, maxLength: 60, description: 'ex. cv.model_a.en.experiences[0]' }
+              text: { type: string, maxLength: 400 }
+        missing: { type: array, maxItems: 12, items: { type: string, maxLength: 300 }, description: 'Attendus de l''offre absents du CV' }
+        suggestions:
+          type: array
+          maxItems: 12
+          items:
+            oneOf:
+              - { type: string, maxLength: 400 }
+              - { type: object, required: [text], properties: { where: { type: string, maxLength: 60 }, text: { type: string, maxLength: 400 } } }
 
     # ── Convertisseur ───────────────────────────────────────────────────────
     ConverterJob:
@@ -371,7 +405,10 @@ paths:
         known_offers[] : id, source_key, fingerprint, revision, availability, retained, generation_version,
         state (open | applied | archived — applied couvre aussi entretien, proposition, refus et désistement ;
         archived = écartée par moi) et wanted (true : non retenue par la veille mais marquée « Intéressante » —
-        à adapter comme une offre retenue).
+        à adapter comme une offre retenue). cv_templates : emplacements et limites des modèles A et B et de la
+        lettre (`vie-cv-templates/1`), et ce que le site remplit seul (identité, dates, lieux, langues).
+        reviews[] : versions corrigées par moi qui attendent une relecture (generation_id, offer_id, version,
+        requested_at) — à traiter par review-material puis review.
       security: [{ runner: [] }]
       responses:
         '200': { description: 'contrat vie-runner/1' }
@@ -472,7 +509,7 @@ paths:
       responses:
         '201': { description: '{ generation_id, warnings }' }
         '409': { description: 'offer_closed (envoyée, quelle qu''en soit la suite, ou écartée) ou profile_version_mismatch' }
-        '422': { description: 'generation_invalid + errors[]' }
+        '422': { description: 'generation_invalid + errors[] (dont too_long, too_many_bullets, bullet_too_long, untranslated…) + warnings[]' }
   /runner/generations/{id}:
     get:
       summary: État des 18 documents d'une version
@@ -480,6 +517,33 @@ paths:
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses:
         '200': { description: '{ id, offer_id, version, status, documents[] }' }
+  /runner/generations/{id}/review-material:
+    get:
+      summary: Matière d'une relecture demandée (offre + contenu de la version, sans coordonnées)
+      description: >-
+        { generation: { id, offer_id, version, source, base_generation_id, profile_version }, review,
+        offer, content, warnings, auto_check } — auto_check = mots-clés de l'annonce présents / absents par CV,
+        calculés par le site (correspondance exacte).
+      security: [{ runner: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: Matière de relecture }
+        '404': { $ref: '#/components/responses/Error' }
+  /runner/generations/{id}/review:
+    post:
+      summary: Rendre l'avis sur une version corrigée à la main
+      security: [{ runner: [] }]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }, { name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Review' }
+      responses:
+        '200': { description: '{ generation_id, review_state: done, reviewed_at }' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'review_not_requested : aucune relecture en attente pour cette version' }
+        '422': { description: 'invalid_verdict, summary_required…' }
 
   # ── Convertisseur ─────────────────────────────────────────────────────────
   /converter/ping:

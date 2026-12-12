@@ -108,6 +108,13 @@ Single-process Node app:
   Documents : une adaptation = une version, jamais écrasée ; DOCX/PDF rendus et
   RELUS par le site, `.pages` seulement s'il vient de Pages (`.docx` renommé
   refusé). Fichiers sous `uploads/vie/`, servis en pièce jointe derrière la garde.
+  CV : la veille remplit des EMPLACEMENTS (`render/templates.js`, exposés dans le
+  contexte) ; le site impose l'ordre antichronologique, imprime langues/dates/lieux
+  depuis le profil et mesure UNE page (`pdf.js#fitPage`, échelles 1→0,85).
+  L'aperçu rejoue en SVG la liste d'affichage du moteur PDF (pas de second calcul).
+  Version corrigée à la main = « à vérifier », relue par la veille (`review.js`),
+  qui rend un avis et n'écrit rien d'autre. Profil saisi par formulaire
+  (`ProfileForm.jsx`) ; `levels.js` miroir de `server/vie/languages.js`, parité testée.
 - Public-site collections (`projects`, `tracks`, `education`, `experience`,
   `currently`) use a **JSON-blob table per name** (`server/db.js#listAll/insert/update/remove/reorder`).
   CRUD UI uses `ItemList` (`src/components/admin/ItemList.jsx`) — pass

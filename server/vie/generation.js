@@ -4,8 +4,9 @@ import { db } from '../db.js';
 import { emitEvent } from './events.js';
 import { DOCS_DIR, listTemplates, validatedProfile } from './profile.js';
 import { docxText, renderDocx } from './render/docx.js';
-import { GABARITS, buildCvModel, buildLetterModel, modelText } from './render/model.js';
-import { pdfPageCount, pdfText, renderPdf } from './render/pdf.js';
+import { GABARITS, buildCvModel, buildLetterModel, modelText, profileGroup, profileInterest } from './render/model.js';
+import { fitPage, pdfPageCount, pdfText, renderPdf } from './render/pdf.js';
+import { CV_TEMPLATES, LETTER_TEMPLATE } from './render/templates.js';
 import { readZip } from './render/zip.js';
 import { offerPath } from './urls.js';
 import { VieError, cleanList, cleanStr, nowSec, parseJson, sha256, unsupportedChars, uuid } from './util.js';
@@ -17,6 +18,13 @@ import { documentFileName } from './naming.js';
 // rend lui-même les fichiers Word et PDF des deux gabarits, hors de toute
 // transaction et sans bloquer les requêtes. Le .pages natif vient du
 // convertisseur Mac (documents.js) — jamais d'un .docx renommé.
+//
+// Le contenu remplit les EMPLACEMENTS des gabarits (render/templates.js) ; le
+// site impose l'ordre, les langues traduites et la page unique. Je peux aussi
+// corriger une version à la main : c'est une NOUVELLE version (source
+// « owner »), validée par la même fonction — les bornes d'emplacement et les
+// chiffres hors profil y deviennent des avertissements, puisque c'est moi qui
+// les écris — et marquée « à vérifier » pour la relecture de la veille.
 
 export const CONTENTS = [
   { kind: 'cv', variant: 'model_a', lang: 'fr' }, { kind: 'cv', variant: 'model_a', lang: 'en' },
@@ -35,7 +43,7 @@ function cleanItem(x) {
   return { ref: null, label: null };
 }
 
-function normalizeCv(c) {
+export function normalizeCv(c) {
   return {
     headline: cleanStr(c?.headline, 140) || '',
     summary: cleanStr(c?.summary, 900, { multiline: true }) || '',
@@ -50,7 +58,7 @@ function normalizeCv(c) {
   };
 }
 
-function normalizeLetter(l) {
+export function normalizeLetter(l) {
   return {
     subject: cleanStr(l?.subject, 240) || '',
     salutation: cleanStr(l?.salutation, 120) || '',
@@ -70,10 +78,19 @@ const numbersIn = (text) => (String(text).match(/\d+[.,]\d+|\d+/g) || []).map((n
 
 // Valide le contenu adapté. Erreurs = refus (422), avertissements = conservés
 // dans le manifeste et affichés sur le dossier.
-export function validateGeneration({ profile, offer, body }) {
+// Codes qui, sur une version écrite par moi, avertissent au lieu de refuser.
+const OWNER_SOFT = new Set([
+  'unverified_number', 'unknown_skill', 'unknown_interest', 'untranslated', 'too_many_entries', 'too_many_bullets',
+  'bullet_too_long', 'text_too_long', 'too_many_groups', 'too_many_items', 'too_many_paragraphs', 'letter_missing_title',
+]);
+
+export function validateGeneration({ profile, offer, body, mode = 'runner', measure = true }) {
   const errors = [];
   const warnings = [];
-  const err = (code, where, detail) => errors.push({ code, where, ...(detail ? { detail } : {}) });
+  const err = (code, where, detail) => {
+    const e = { code, where, ...(detail !== undefined && detail !== null ? { detail } : {}) };
+    if (mode === 'owner' && OWNER_SOFT.has(code)) warnings.push(e); else errors.push(e);
+  };
   const p = profile.data;
   const cv = {};
   const letter = {};
@@ -96,7 +113,7 @@ export function validateGeneration({ profile, offer, body }) {
   const eduIds = new Set((p.education || []).map((e) => e.id));
   const profileSkills = new Set((p.skills || []).flatMap((g) => g.items).map(fold));
   const factText = fold(allStrings([p.experiences, p.education, p.certifications]).join(' '));
-  const profileInterests = new Set((p.interests || []).map(fold));
+  const profileInterests = new Set((p.interests || []).flatMap((i) => (typeof i === 'string' ? [i] : [i?.label_fr, i?.label_en])).filter(Boolean).map(fold));
   const allowedNumbers = new Set([...numbersIn(allStrings(p).join(' ')), ...numbersIn(allStrings(offer).join(' '))]);
   const forbidden = (p.forbidden_terms || []).map(fold).filter(Boolean);
 
@@ -126,6 +143,8 @@ export function validateGeneration({ profile, offer, body }) {
         }
       }
       for (const it of c.interests) if (!profileInterests.has(fold(it.ref))) err('unknown_interest', w, it.ref);
+      checkSlots(err, w, c, CV_TEMPLATES[v], lang); // eslint-disable-line security/detect-object-injection -- clés fixes
+      if (lang === 'en') checkEnglish(err, w, p, c);
     }
     const fr = cv[v].fr.experiences.map((e) => e.ref).join(','); // eslint-disable-line security/detect-object-injection
     const en = cv[v].en.experiences.map((e) => e.ref).join(','); // eslint-disable-line security/detect-object-injection
@@ -138,7 +157,8 @@ export function validateGeneration({ profile, offer, body }) {
   for (const lang of ['fr', 'en']) {
     const l = letter[lang]; // eslint-disable-line security/detect-object-injection
     const w = `letter.${lang}`;
-    if (l.paragraphs.length < 2) err('letter_too_short', w);
+    if (l.paragraphs.length < LETTER_TEMPLATE.paragraphs.min) err('letter_too_short', w);
+    if (l.paragraphs.length > LETTER_TEMPLATE.paragraphs.max) err('too_many_paragraphs', w, `${l.paragraphs.length}/${LETTER_TEMPLATE.paragraphs.max}`);
     if (!l.salutation || !l.closing) err('letter_incomplete', w);
     [l.subject, l.salutation, ...l.paragraphs, l.closing].forEach((t) => checkText(w, t));
     const full = fold([l.subject, ...l.paragraphs].join(' '));
@@ -150,23 +170,75 @@ export function validateGeneration({ profile, offer, body }) {
   const content = { cv, letter };
   if (errors.length) return { errors, warnings, content: null };
   // Le texte réellement rendu (faits du profil compris) doit tenir dans les
-  // polices des documents.
+  // polices des documents…
   const bad = new Set();
-  for (const m of modelsFor({ profile: p, offer, content, dateIso: '2026-01-01' })) for (const ch of unsupportedChars(modelText(m.model))) bad.add(ch);
+  const models = modelsFor({ profile: p, offer, content, dateIso: '2026-01-01' });
+  for (const m of models) for (const ch of unsupportedChars(modelText(m.model))) bad.add(ch);
   if (bad.size) err('unsupported_characters', 'documents', [...bad].join(' '));
-  return { errors, warnings, content };
+  if (errors.length) return { errors, warnings, content: null };
+  if (!measure) return { errors, warnings, content, fit: null };
+  // … et sur UNE page, mesurée sur le PDF lui-même.
+  const fit = {};
+  for (const m of models) {
+    const f = fitPage(m.model, m.gabarit);
+    const key = docKey(m);
+    fit[key] = f.scale; // eslint-disable-line security/detect-object-injection -- clé construite ici
+    if (!f.fits) err('too_long', key, `${f.overflow_lines} ligne${f.overflow_lines > 1 ? 's' : ''} de trop`);
+  }
+  if (errors.length) return { errors, warnings, content: null };
+  return { errors, warnings, content, fit };
+}
+
+export const docKey = (m) => (m.kind === 'cv' ? `cv.${m.variant}.${m.lang}` : `letter.${m.lang}`);
+
+// Bornes des emplacements du gabarit.
+function checkSlots(err, w, c, tpl) {
+  const s = tpl.slots;
+  if (c.headline.length > s.headline.max) err('text_too_long', `${w}.headline`, `${c.headline.length}/${s.headline.max}`);
+  if (c.summary.length > s.summary.max) err('text_too_long', `${w}.summary`, `${c.summary.length}/${s.summary.max}`);
+  if (c.experiences.length > s.experiences.max) err('too_many_entries', `${w}.experiences`, `${c.experiences.length}/${s.experiences.max}`);
+  if (c.education.length > s.education.max) err('too_many_entries', `${w}.education`, `${c.education.length}/${s.education.max}`);
+  const b = s.bullets;
+  let total = 0;
+  c.experiences.forEach((e, i) => {
+    total += e.bullets.length;
+    if (e.bullets.length > b.per_experience) err('too_many_bullets', `${w}.experiences[${i}]`, `${e.bullets.length}/${b.per_experience}`);
+    e.bullets.forEach((x, j) => { if (x.length > b.chars) err('bullet_too_long', `${w}.experiences[${i}].bullets[${j}]`, `${x.length}/${b.chars}`); });
+  });
+  if (total > b.total) err('too_many_bullets', `${w}.experiences`, `${total}/${b.total}`);
+  c.education.forEach((e, i) => {
+    if (e.bullets.length > b.per_education) err('too_many_bullets', `${w}.education[${i}]`, `${e.bullets.length}/${b.per_education}`);
+    e.bullets.forEach((x, j) => { if (x.length > b.education_chars) err('bullet_too_long', `${w}.education[${i}].bullets[${j}]`, `${x.length}/${b.education_chars}`); });
+  });
+  if (c.skills.length > s.skills.max) err('too_many_groups', `${w}.skills`, `${c.skills.length}/${s.skills.max}`);
+  c.skills.forEach((g, i) => { if (g.items.length > s.skills.items) err('too_many_items', `${w}.skills[${i}]`, `${g.items.length}/${s.skills.items}`); });
+  if (c.interests.length > s.interests.max) err('too_many_entries', `${w}.interests`, `${c.interests.length}/${s.interests.max}`);
+}
+
+// Version anglaise : un libellé du profil qui n'a pas de traduction et que le
+// contenu ne traduit pas sortirait en français dans le CV anglais.
+function checkEnglish(err, w, p, c) {
+  for (const g of c.skills) {
+    const pg = profileGroup(p, g.group);
+    if (pg && !pg.group_en && fold(g.group) === fold(pg.group)) err('untranslated', `${w}.skills`, g.group);
+  }
+  for (const it of c.interests) {
+    const pi = profileInterest(p, it.ref);
+    if (!it.label && pi && !pi.label_en && fold(it.ref) === fold(pi.label_fr)) err('untranslated', `${w}.interests`, it.ref);
+  }
 }
 
 // Les six modèles de document d'une génération.
-export function modelsFor({ profile, offer, content, dateIso }) {
-  const resolveItems = (items, lang) => items.map((it) => it.label || it.ref);
+export function modelsFor({ profile, offer, content, dateIso, only = null }) {
+  const resolveItems = (items) => items.map((it) => it.label || it.ref);
   const out = [];
   for (const { kind, variant, lang } of CONTENTS) {
+    if (only && only !== (kind === 'cv' ? `cv.${variant}.${lang}` : `letter.${lang}`)) continue;
     if (kind === 'cv') {
       const c = content.cv[variant][lang]; // eslint-disable-line security/detect-object-injection
       const model = buildCvModel({
         profile, lang, variant,
-        content: { ...c, skills: c.skills.map((g) => ({ group: g.group, items: resolveItems(g.items, lang) })), interests: resolveItems(c.interests, lang) },
+        content: { ...c, skills: c.skills.map((g) => ({ group: g.group, items: resolveItems(g.items) })) },
       });
       out.push({ kind, variant, lang, model, gabarit: GABARITS[variant].id }); // eslint-disable-line security/detect-object-injection
     } else {
@@ -177,23 +249,41 @@ export function modelsFor({ profile, offer, content, dateIso }) {
 }
 
 export function createGeneration(ownerId, offerRow, body) {
+  return insertGeneration(ownerId, offerRow, body, { source: 'runner' });
+}
+
+// Version corrigée à la main : le contenu complet (4 CV + 2 lettres), repris
+// d'une version précédente et modifié dans l'éditeur. Rendue avec le profil
+// validé ACTUEL — corriger le profil puis réenregistrer suffit à réimprimer.
+export function createOwnerGeneration(ownerId, offerRow, { base_generation_id: baseId, content } = {}) {
+  const base = baseId ? db.prepare(`SELECT id FROM vie_generations WHERE id = ? AND owner_id = ? AND offer_id = ?`).get(String(baseId), ownerId, offerRow.id) : null;
+  if (baseId && !base) throw new VieError('generation_not_found', 404);
+  const profile = validatedProfile(ownerId);
+  if (!profile) throw new VieError('profile_not_validated', 409);
+  return insertGeneration(ownerId, offerRow, { ...content, profile_version: profile.version }, { source: 'owner', baseId: base?.id || null, review: true });
+}
+
+function insertGeneration(ownerId, offerRow, body, { source, baseId = null, review = false }) {
   const profile = validatedProfile(ownerId);
   if (!profile) throw new VieError('profile_not_validated', 409);
   if (body?.profile_version !== profile.version) throw new VieError('profile_version_mismatch', 409, { profile_version: profile.version });
   const offer = parseJson(offerRow.data, {});
-  const { errors, warnings, content } = validateGeneration({ profile, offer, body });
-  if (errors.length) throw new VieError('generation_invalid', 422, { errors: errors.slice(0, 50) });
+  const { errors, warnings, content, fit } = validateGeneration({ profile, offer, body, mode: source });
+  if (errors.length) throw new VieError('generation_invalid', 422, { errors: errors.slice(0, 50), warnings: warnings.slice(0, 50) });
   const templates = listTemplates(ownerId).current;
   const tplInfo = Object.fromEntries(Object.entries(GABARITS).map(([slot, g]) => {
     const tpl = templates[slot === 'standard' ? 'letter' : slot]; // eslint-disable-line security/detect-object-injection
     return [slot, { gabarit: `${g.id}-${g.version}`, original_version: tpl?.version ?? null, original_sha256: tpl?.sha256 ?? null }];
   }));
   const pagesState = hasActiveCredential(ownerId, 'converter') ? 'waiting_converter' : 'not_configured';
-  const genId = db.transaction(() => {
+  const out = db.transaction(() => {
     const version = (db.prepare(`SELECT MAX(version) AS v FROM vie_generations WHERE offer_id = ?`).get(offerRow.id).v || 0) + 1;
     const id = uuid();
-    db.prepare(`INSERT INTO vie_generations (id, owner_id, offer_id, version, profile_version, templates, content, validation, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'rendering')`)
-      .run(id, ownerId, offerRow.id, version, profile.version, JSON.stringify(tplInfo), JSON.stringify(content), JSON.stringify({ warnings }));
+    db.prepare(`
+      INSERT INTO vie_generations (id, owner_id, offer_id, version, profile_version, templates, content, validation, status, source, base_generation_id, review_state, review_requested_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'rendering', ?, ?, ?, ?)
+    `).run(id, ownerId, offerRow.id, version, profile.version, JSON.stringify(tplInfo), JSON.stringify(content), JSON.stringify({ warnings, fit }),
+      source, baseId, review ? 'requested' : 'none', review ? nowSec() : null);
     const ins = db.prepare(`INSERT INTO vie_documents (id, owner_id, generation_id, offer_id, kind, variant, lang, format, status, file_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     for (const c of CONTENTS) {
       for (const format of FORMATS) {
@@ -201,10 +291,10 @@ export function createGeneration(ownerId, offerRow, body) {
         ins.run(uuid(), ownerId, id, offerRow.id, c.kind, c.variant, c.lang, format, format === 'pages' ? pagesState : 'pending', name);
       }
     }
-    return id;
+    return { id, version };
   })();
   scheduleRender();
-  return { generation_id: genId, warnings };
+  return { generation_id: out.id, version: out.version, warnings };
 }
 
 // ── File de rendu (dans le processus, reprise au démarrage) ────────────────
@@ -259,7 +349,11 @@ async function renderPending() {
       const all = modelsFor({ profile: parseJson(prof.data, {}), offer, content: parseJson(gen.content, {}), dateIso: date.toISOString().slice(0, 10) });
       const m = all.find((x) => x.kind === doc.kind && x.variant === doc.variant && x.lang === doc.lang);
       const title = doc.file_name.replace(/\.[a-z]+$/, '');
-      const buf = doc.format === 'docx' ? renderDocx(m.model, { title, gabarit: m.gabarit, date }) : await renderPdf(m.model, { title, gabarit: m.gabarit, date });
+      // Échelle retenue à la validation (une page) ; à défaut, remesurée.
+      const scale = parseJson(gen.validation, {}).fit?.[docKey(m)] || fitPage(m.model, m.gabarit).scale;
+      const buf = doc.format === 'docx'
+        ? renderDocx(m.model, { title, gabarit: m.gabarit, date, scale })
+        : await renderPdf(m.model, { title, gabarit: m.gabarit, date, scale });
       const check = verifyRendered(doc.format, buf, m.model);
       if (!check.ok) throw new Error(`verification_failed:${check.missing?.join('|')}`);
       const stored = `${doc.id}.${doc.format}`;

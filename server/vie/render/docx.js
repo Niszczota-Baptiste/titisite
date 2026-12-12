@@ -1,3 +1,4 @@
+import { marginAt } from './pdf.js';
 import { zipBuffers } from './zip.js';
 
 // Rendu Word (.docx) des CV (gabarits A et B) et des lettres.
@@ -9,6 +10,10 @@ import { zipBuffers } from './zip.js';
 // tableau géante — Pages ne sait pas couper une ligne de tableau entre deux
 // pages : le gabarit B obtient ses deux colonnes par des titres en marge
 // (retrait suspendu), qui s'écoulent normalement d'une page à l'autre.
+//
+// `scale` est l'échelle retenue par l'ajustement PDF sur une page (pdf.js) :
+// tailles, espacements et marges suivent, pour que le Word tienne aussi sur
+// une page — à la police près, Word mettant en page lui-même.
 
 const esc = (s) => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -21,8 +26,9 @@ const THEMES = {
 };
 
 class Doc {
-  constructor(theme) {
+  constructor(theme, k = 1) {
     this.t = theme;
+    this.k = k;
     this.body = [];
     this.rels = [];
   }
@@ -38,11 +44,13 @@ class Doc {
       font ? `<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}"/>` : '',
       bold ? '<w:b/>' : '', italic ? '<w:i/>' : '', caps ? '<w:caps/>' : '',
       color ? `<w:color w:val="${color}"/>` : '',
-      size ? `<w:sz w:val="${size}"/><w:szCs w:val="${size}"/>` : '',
+      size ? `<w:sz w:val="${this.z(size)}"/><w:szCs w:val="${this.z(size)}"/>` : '',
     ].join('');
     const parts = String(text ?? '').split('\t');
     return parts.map((t, i) => `${i ? `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ''}<w:tab/></w:r>` : ''}<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ''}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>`).join('');
   }
+
+  z(n) { return Math.round(n * this.k); }
 
   hyper(text, url, opts = {}) {
     const id = this.link(url);
@@ -57,7 +65,7 @@ class Doc {
       border ? `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="2" w:color="${border}"/></w:pBdr>` : '',
       numId ? `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${numId}"/></w:numPr>` : '',
       tabs ? `<w:tabs>${tabs.map((t) => `<w:tab w:val="${t.align || 'left'}" w:pos="${t.pos}"/>`).join('')}</w:tabs>` : '',
-      `<w:spacing w:before="${before}" w:after="${after}"/>`,
+      `<w:spacing w:before="${this.z(before)}" w:after="${this.z(after)}"/>`,
       indent !== undefined || hanging !== undefined ? `<w:ind w:left="${indent || 0}"${hanging ? ` w:hanging="${hanging}"` : ''}/>` : '',
       align ? `<w:jc w:val="${align}"/>` : '',
     ].join('');
@@ -65,8 +73,8 @@ class Doc {
   }
 }
 
-const PAGE = { w: 11906, h: 16838, margin: 1020 }; // A4, marges 1,8 cm
-const CONTENT_W = PAGE.w - 2 * PAGE.margin;
+const PAGE = { w: 11906, h: 16838 }; // A4 ; marges selon l'échelle (1,8 cm à 1)
+const contentW = (k) => PAGE.w - 2 * marginAt(k) * 20;
 
 function contactRuns(doc, contact, sep = '  ·  ', opts = {}) {
   return contact.map((c, i) => `${i ? doc.run(sep, { color: doc.t.muted, ...opts }) : ''}${c.link ? doc.hyper(c.text, c.link, opts) : doc.run(c.text, { color: doc.t.muted, ...opts })}`).join('');
@@ -81,7 +89,7 @@ function cvA(doc, m) {
   const entries = (list) => {
     for (const e of list) {
       doc.p(`${doc.run(e.heading, { bold: true })}${e.meta ? doc.run(`\t${e.meta}`, { color: t.muted, size: 18 }) : ''}`,
-        { before: 80, after: 20, tabs: [{ align: 'right', pos: CONTENT_W }], keepNext: true });
+        { before: 80, after: 20, tabs: [{ align: 'right', pos: contentW(doc.k) }], keepNext: true });
       if (e.sub) doc.p(doc.run(e.sub, { italic: true, color: t.muted, size: 19 }), { after: 40, keepNext: e.bullets.length > 0 });
       for (const b of e.bullets) doc.p(doc.run(b), { numId: 1, after: 30 });
     }
@@ -91,9 +99,9 @@ function cvA(doc, m) {
   if (m.education.length) { section(m.labels.education); entries(m.education); }
   if (m.skills.length) {
     section(m.labels.skills);
-    for (const s of m.skills) doc.p(`${doc.run(`${s.title} : `, { bold: true })}${doc.run(s.items.join(', '))}`, { after: 40 });
+    for (const s of m.skills) doc.p(`${doc.run(`${s.title}${m.labels.colon}`, { bold: true })}${doc.run(s.items.join(', '))}`, { after: 40 });
   }
-  if (m.languages.length) { section(m.labels.languages); for (const l of m.languages) doc.p(doc.run(l.text), { numId: 1, after: 30 }); }
+  if (m.languages.length) { section(m.labels.languages); doc.p(m.languages.map((l) => doc.run(l.text)).join(doc.run('   ·   ', { color: t.accent })), { after: 40 }); }
   if (m.interests.length) { section(m.labels.interests); doc.p(doc.run(m.interests.join(' · ')), { after: 40 }); }
 }
 
@@ -127,12 +135,13 @@ function cvB(doc, m) {
   entries(lab.education, m.education);
   if (m.skills.length) {
     const [s0, ...ss] = m.skills;
-    const line = (s) => `${doc.run(`${s.title} : `, { bold: true })}${doc.run(s.items.join(', '))}`;
+    const line = (s) => `${doc.run(`${s.title}${m.labels.colon}`, { bold: true })}${doc.run(s.items.join(', '))}`;
     block(lab.skills, line(s0), ss.map((s) => () => doc.p(line(s), { indent: SIDE, after: 40 })));
   }
   if (m.languages.length) {
     const [l0, ...ls] = m.languages;
-    block(lab.languages, doc.run(l0.text), ls.map((l) => () => doc.p(doc.run(l.text), { indent: SIDE, after: 30 })));
+    const lang = (l) => `${doc.run(l.name, { bold: true })}${l.level ? doc.run(` — ${l.level}`) : ''}`;
+    block(lab.languages, lang(l0), ls.map((l) => () => doc.p(lang(l), { indent: SIDE, after: 30 })));
   }
   if (m.interests.length) block(lab.interests, doc.run(m.interests.join(' · ')));
 }
@@ -145,17 +154,18 @@ function letter(doc, m) {
   for (const r of m.recipient) doc.p(doc.run(r, { bold: r === m.recipient[0] }), { indent: 5200, after: 0 });
   doc.p('', { after: 120 });
   doc.p(doc.run(m.dateLine), { align: 'right', after: 240 });
-  doc.p(`${doc.run(`${m.subjectLabel} : `, { bold: true })}${doc.run(m.subject, { bold: true })}`, { after: 240 });
+  doc.p(`${doc.run(`${m.subjectLabel}${m.colon || ' : '}`, { bold: true })}${doc.run(m.subject, { bold: true })}`, { after: 240 });
   doc.p(doc.run(m.salutation), { after: 160 });
   for (const para of m.paragraphs) doc.p(doc.run(para), { align: 'both', after: 160 });
   doc.p(doc.run(m.closing), { after: 360 });
   doc.p(doc.run(m.signature, { bold: true }), { align: 'right', after: 0 });
 }
 
-function stylesXml(t) {
+function stylesXml(t, k) {
+  const size = Math.round(t.size * k);
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${t.body}" w:hAnsi="${t.body}" w:cs="${t.body}" w:eastAsia="${t.body}"/><w:color w:val="1D1D1F"/><w:sz w:val="${t.size}"/><w:szCs w:val="${t.size}"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault>
+<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${t.body}" w:hAnsi="${t.body}" w:cs="${t.body}" w:eastAsia="${t.body}"/><w:color w:val="1D1D1F"/><w:sz w:val="${size}"/><w:szCs w:val="${size}"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault>
 <w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
 <w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="${t.accent}"/><w:u w:val="none"/></w:rPr></w:style>
@@ -168,16 +178,17 @@ function numberingXml(t) {
 <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${abs(0, '•', 360)}${abs(1, '–', 2760)}<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>`;
 }
 
-export function renderDocx(model, { title, gabarit, date = new Date() }) {
+export function renderDocx(model, { title, gabarit, date = new Date(), scale = 1 }) {
   const theme = THEMES[gabarit] || THEMES.A;
-  const doc = new Doc(theme);
+  const doc = new Doc(theme, scale);
+  const margin = marginAt(scale) * 20;
   if (model.kind === 'letter') letter(doc, model);
   else if (gabarit === 'B') cvB(doc, model);
   else cvA(doc, model);
   const lang = model.lang === 'en' ? 'en-GB' : 'fr-FR';
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<w:body>${doc.body.join('')}<w:sectPr><w:pgSz w:w="${PAGE.w}" w:h="${PAGE.h}"/><w:pgMar w:top="${PAGE.margin}" w:right="${PAGE.margin}" w:bottom="${PAGE.margin}" w:left="${PAGE.margin}" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`.replace('<w:lang w:val="fr-FR"/>', `<w:lang w:val="${lang}"/>`);
+<w:body>${doc.body.join('')}<w:sectPr><w:pgSz w:w="${PAGE.w}" w:h="${PAGE.h}"/><w:pgMar w:top="${margin}" w:right="${margin}" w:bottom="${margin}" w:left="${margin}" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`.replace('<w:lang w:val="fr-FR"/>', `<w:lang w:val="${lang}"/>`);
   const iso = date.toISOString().replace(/\.\d+Z$/, 'Z');
   const files = [
     { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -185,7 +196,7 @@ export function renderDocx(model, { title, gabarit, date = new Date() }) {
     { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>` },
     { name: 'word/document.xml', data: documentXml },
-    { name: 'word/styles.xml', data: stylesXml(theme).replace('<w:lang w:val="fr-FR"/>', `<w:lang w:val="${lang}"/>`) },
+    { name: 'word/styles.xml', data: stylesXml(theme, scale).replace('<w:lang w:val="fr-FR"/>', `<w:lang w:val="${lang}"/>`) },
     { name: 'word/numbering.xml', data: numberingXml(theme) },
     { name: 'word/_rels/document.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdN" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>${doc.rels.map((r) => `<Relationship Id="${r.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${esc(r.url)}" TargetMode="External"/>`).join('')}</Relationships>` },

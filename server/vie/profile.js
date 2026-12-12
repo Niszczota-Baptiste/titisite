@@ -5,6 +5,7 @@ import { UPLOADS_DIR } from '../uploads.js';
 import { readZip } from './render/zip.js';
 import { VieError, cleanList, cleanStr, parseJson, sha256, uuid } from './util.js';
 import { safeExternalUrl } from './urls.js';
+import { LEVELS, examIn, languageFacts } from './languages.js';
 
 // Profil de référence professionnel et originaux des modèles.
 //
@@ -44,11 +45,11 @@ export function normalizeProfile(input) {
   if (contact.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) throw new VieError('profile_email_invalid', 422, { field: 'contact.email' });
   const experiences = (Array.isArray(input.experiences) ? input.experiences : []).slice(0, 30).map((e, i) => ({
     id: id(e?.id, i, 'exp'), employer: cleanStr(e?.employer, 120), title_fr: cleanStr(e?.title_fr, 140), title_en: cleanStr(e?.title_en, 140),
-    start: ym(e?.start), end: ym(e?.end), location: cleanStr(e?.location, 80), facts: cleanList(e?.facts, 20, 400),
+    start: ym(e?.start), end: ym(e?.end), location: cleanStr(e?.location, 80), location_en: cleanStr(e?.location_en, 80), facts: cleanList(e?.facts, 20, 400),
   }));
   const education = (Array.isArray(input.education) ? input.education : []).slice(0, 20).map((e, i) => ({
     id: id(e?.id, i, 'edu'), school: cleanStr(e?.school, 140), degree_fr: cleanStr(e?.degree_fr, 160), degree_en: cleanStr(e?.degree_en, 160),
-    start: ym(e?.start), end: ym(e?.end), location: cleanStr(e?.location, 80), facts: cleanList(e?.facts, 10, 300),
+    start: ym(e?.start), end: ym(e?.end), location: cleanStr(e?.location, 80), location_en: cleanStr(e?.location_en, 80), facts: cleanList(e?.facts, 10, 300),
   }));
   for (const e of experiences) if (!e.employer || !(e.title_fr || e.title_en)) throw new VieError('profile_experience_incomplete', 422, { field: e.id });
   for (const e of education) if (!e.school || !(e.degree_fr || e.degree_en)) throw new VieError('profile_education_incomplete', 422, { field: e.id });
@@ -57,18 +58,39 @@ export function normalizeProfile(input) {
   return {
     identity, contact, experiences, education,
     skills: (Array.isArray(input.skills) ? input.skills : []).slice(0, 12)
-      .map((g) => ({ group: cleanStr(g?.group, 60), items: cleanList(g?.items, 30, 60) })).filter((g) => g.group && g.items.length),
-    languages: (Array.isArray(input.languages) ? input.languages : []).slice(0, 10).map((l) => ({
-      code: cleanStr(l?.code, 10), label_fr: cleanStr(l?.label_fr, 40), label_en: cleanStr(l?.label_en, 40),
-      level: cleanStr(l?.level, 40), evidence: cleanStr(l?.evidence, 80),
-    })).filter((l) => l.code),
+      .map((g) => ({ group: cleanStr(g?.group ?? g?.group_fr, 60), group_en: cleanStr(g?.group_en, 60), items: cleanList(g?.items, 30, 60) }))
+      .filter((g) => g.group && g.items.length),
+    languages: (Array.isArray(input.languages) ? input.languages : []).slice(0, 10).map(normalizeLanguage).filter((l) => l.code),
     certifications: (Array.isArray(input.certifications) ? input.certifications : []).slice(0, 12).map((x) => ({
       name: cleanStr(x?.name, 60), score: cleanStr(x?.score, 20), date: ym(x?.date),
     })).filter((x) => x.name),
-    interests: cleanList(input.interests, 10, 60),
+    interests: (Array.isArray(input.interests) ? input.interests : []).slice(0, 10).map(normalizeInterest).filter(Boolean),
     forbidden_terms: cleanList(input.forbidden_terms, 30, 80),
     eligibility: { note: cleanStr(input.eligibility?.note, 400, { multiline: true }), checked_at: cleanStr(input.eligibility?.checked_at, 10) },
   };
+}
+
+// Langue : niveau choisi (`cefr`, liste fermée), certification (`exam`),
+// texte libre hérité (`level`) et note privée (`evidence`, jamais imprimée).
+// Sans `level`, il est déduit du choix pour que le score le lise comme avant.
+function normalizeLanguage(l) {
+  const cefr = LEVELS.includes(l?.cefr) ? l.cefr : null;
+  const exam = cleanStr(l?.exam, 40) || null;
+  const level = cleanStr(l?.level, 40) || (cefr ? (cefr === 'native' ? 'natif' : cefr) : null) || (exam && examIn(exam) ? exam : null);
+  return {
+    code: cleanStr(l?.code, 10)?.toLowerCase() || null, label_fr: cleanStr(l?.label_fr, 40), label_en: cleanStr(l?.label_en, 40),
+    level, ...(cefr ? { cefr } : {}), ...(typeof l?.show_cefr === 'boolean' ? { show_cefr: l.show_cefr } : {}),
+    ...(exam ? { exam } : {}), evidence: cleanStr(l?.evidence, 80),
+  };
+}
+
+// Centre d'intérêt bilingue ; une chaîne seule (format d'avant) est le libellé
+// français.
+function normalizeInterest(x) {
+  if (typeof x === 'string') { const fr = cleanStr(x, 60); return fr ? { label_fr: fr, label_en: null } : null; }
+  const fr = cleanStr(x?.label_fr ?? x?.fr, 60);
+  const en = cleanStr(x?.label_en ?? x?.en, 60);
+  return fr || en ? { label_fr: fr || en, label_en: en } : null;
 }
 
 function normalizeDivergences(list) {
@@ -79,10 +101,18 @@ function normalizeDivergences(list) {
   }));
 }
 
-const rowOut = (r) => r && ({
-  version: r.version, status: r.status, data: parseJson(r.data, null), divergences: parseJson(r.divergences, []),
-  source: r.source, validated_at: r.validated_at, created_at: r.created_at,
-});
+// `language_facts` : ce que le moteur comprend de chaque langue saisie (niveau
+// normalisé, certification) — le formulaire s'en sert pour présélectionner les
+// listes d'une saisie en texte libre.
+const rowOut = (r) => {
+  if (!r) return r;
+  const data = parseJson(r.data, null);
+  return {
+    version: r.version, status: r.status, data, divergences: parseJson(r.divergences, []),
+    source: r.source, validated_at: r.validated_at, created_at: r.created_at,
+    language_facts: (data?.languages || []).map(languageFacts),
+  };
+};
 
 export function validatedProfile(ownerId) {
   return rowOut(db.prepare(`SELECT * FROM vie_profiles WHERE owner_id = ? AND status = 'validated' ORDER BY version DESC LIMIT 1`).get(ownerId));

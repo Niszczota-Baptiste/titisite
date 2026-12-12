@@ -32,6 +32,9 @@ export const VIE_CSS = `
 .vie-tab[aria-pressed="true"] { background: rgba(${ACC_RGB},0.16); border-color: rgba(${ACC_RGB},0.55); color: ${ACC}; }
 .vie-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .vie-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* Deux ou trois champs côte à côte qui rétrécissent ensemble (FR | EN) au lieu de déborder. */
+.vie-pair { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.vie-pair > .vie-input { flex: 1 1 0; width: 0; min-width: 0; }
 .vie-field > span { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: ${MUTED}; font-weight: 600; }
 .vie-input, .vie-select, .vie-textarea { background: rgba(14,8,32,0.85); border: 1px solid ${LINE}; border-radius: 8px; color: ${TEXT}; padding: 9px 11px; font-size: 14px; font-family: 'Inter', sans-serif; min-width: 0; }
 .vie-textarea { min-height: 90px; resize: vertical; width: 100%; box-sizing: border-box; }
@@ -83,6 +86,23 @@ export const VIE_CSS = `
 .vie-lang:last-child { border-bottom: none; padding-bottom: 0; }
 .vie-lang:first-child { padding-top: 0; }
 .vie-two { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.vie-card { border: 1px solid ${LINE}; border-radius: 10px; padding: 10px 12px; background: rgba(255,255,255,0.02); display: grid; gap: 8px; }
+.vie-count { font-size: 11px; color: ${MUTED}; font-variant-numeric: tabular-nums; }
+.vie-count[data-over="true"] { color: ${BAD}; font-weight: 600; }
+.vie-mini { border: 1px solid ${LINE}; background: transparent; color: rgba(232,228,248,0.8); border-radius: 6px; min-width: 30px; min-height: 30px; padding: 2px 8px; cursor: pointer; font-size: 13px; }
+.vie-mini:disabled { opacity: 0.35; cursor: not-allowed; }
+.vie-editor { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.vie-page { background: #fff; border-radius: 4px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); overflow: hidden; }
+.vie-page svg { display: block; width: 100%; height: auto; }
+.vie-page + .vie-page { margin-top: 12px; outline: 3px solid ${BAD}; }
+.vie-msgs { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+.vie-pane-tabs { display: flex; gap: 6px; }
+@media (min-width: 980px) {
+  .vie-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .vie-editor-preview { position: sticky; top: 12px; }
+  .vie-pane-tabs { display: none; }
+  .vie-editor [data-pane] { display: block !important; }
+}
 @media (min-width: 720px) {
   .vie-facts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .vie-two { grid-template-columns: 1fr 1fr; }
@@ -253,6 +273,15 @@ const ERR = {
   invalid_state: 'Action impossible dans l\'état actuel de l\'offre : recharge la page.',
   rate_limited: 'Trop de requêtes : réessaie dans une minute.',
   push_provider_unavailable: 'Aucun service de notification n\'est configuré sur le serveur.',
+  generation_invalid: 'Version non enregistrée : corrige les erreurs listées.',
+  profile_not_validated: 'Valide d\'abord une version du profil (Réglages → Profil).',
+  profile_version_mismatch: 'Le profil a changé : recharge la page.',
+  profile_experience_incomplete: 'Une expérience n\'a pas d\'employeur ou d\'intitulé.',
+  profile_education_incomplete: 'Une formation n\'a pas d\'école ou de diplôme.',
+  profile_duplicate_id: 'Deux entrées du profil ont le même identifiant.',
+  profile_email_invalid: 'Adresse e-mail invalide.',
+  generation_not_found: 'Version introuvable : recharge la page.',
+  invalid_document: 'Document inconnu.',
 };
 export function errText(e) {
   if (!e) return null;

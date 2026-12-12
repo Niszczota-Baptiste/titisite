@@ -315,6 +315,85 @@ describe('profil, import, notification', () => {
     assert.ok(f.json.events.some((e) => e.type === 'new_offer'));
   });
 
+  test('éditeur : aperçu fidèle, version corrigée à la main « à vérifier », relecture rendue par la veille', async () => {
+    const d0 = await owner.get(`/api/vie/offers/${offerId}`);
+    const base = d0.json.generations[0];
+    const ed = await owner.get(`/api/vie/generations/${base.id}/editor`);
+    assert.equal(ed.status, 200, ed.text);
+    assert.equal(ed.json.generation.source, 'runner');
+    assert.ok(ed.json.profile.experiences.some((e) => e.id === 'exp-1'));
+    assert.ok(ed.json.templates.cv.model_a.slots.bullets.per_experience >= 1);
+    const content = structuredClone(ed.json.content);
+
+    // Aperçu : relevé de la mise en page du PDF, une page, langues en anglais.
+    content.cv.model_a.en.headline = 'Full-stack developer — web tools for sales teams';
+    const pv = await owner.post(`/api/vie/offers/${offerId}/preview`, { body: { doc: 'cv.model_a.en', content }, ...W });
+    assert.equal(pv.status, 200, pv.text);
+    assert.equal(pv.json.layout.fit.pages, 1);
+    const text = pv.json.layout.pages[0].items.map((i) => i.t).join(' ');
+    assert.ok(text.includes('web tools for sales teams'));
+    assert.ok(text.includes('English — Fluent (C1) · TOEIC 950'), text);
+    assert.ok(!text.includes('débutant'), 'la note privée n\'est jamais imprimée');
+    assert.ok(Array.isArray(pv.json.coverage.missing));
+    assert.equal((await owner.post(`/api/vie/offers/${offerId}/preview`, { body: { doc: 'cv.model_z.en', content }, ...W })).status, 422);
+    assert.equal((await member.post(`/api/vie/offers/${offerId}/preview`, { body: { doc: 'cv.model_a.en', content }, ...W })).status, 403);
+
+    // Trop long pour une page : refusé avec le nombre de lignes en trop.
+    const long = structuredClone(content);
+    const filler = 'Conception et suivi d\'une application React et Node.js utilisée par 40 agences, migration d\'une base SQLite vers une API REST et documentation technique bilingue';
+    long.cv.model_b.fr.summary = `${filler}. ${filler}.`;
+    long.cv.model_b.fr.experiences = long.cv.model_b.fr.experiences.map((e) => ({ ...e, bullets: Array(8).fill(`${filler}, ${filler}`.slice(0, 290)) }));
+    long.cv.model_b.fr.education = long.cv.model_b.fr.education.map((e) => ({ ...e, bullets: Array(4).fill(filler) }));
+    const tooLong = await owner.post(`/api/vie/offers/${offerId}/generations`, { body: { base_generation_id: base.id, content: long }, ...W });
+    assert.equal(tooLong.status, 422, tooLong.text);
+    assert.ok(tooLong.json.errors.some((e) => e.code === 'too_long' && e.where === 'cv.model_b.fr' && /ligne/.test(e.detail)), tooLong.text);
+    assert.ok(tooLong.json.warnings.some((e) => e.code === 'too_many_bullets'), 'mes dépassements de bornes avertissent sans bloquer');
+
+    // Version corrigée : nouvelle version, source « owner », à vérifier.
+    const saved = await owner.post(`/api/vie/offers/${offerId}/generations`, { body: { base_generation_id: base.id, content }, ...W });
+    assert.equal(saved.status, 201, saved.text);
+    assert.equal(saved.json.version, base.version + 1);
+    const d1 = await until(async () => {
+      const d = await owner.get(`/api/vie/offers/${offerId}`);
+      return d.json.offer.documents.state === 'ready' ? d : null;
+    }, { timeout: 30000, step: 300 });
+    const g1 = d1.json.generations[0];
+    assert.equal(g1.source, 'owner');
+    assert.equal(g1.base_generation_id, base.id);
+    assert.equal(g1.review.state, 'requested');
+    assert.match(d1.json.offer.documents.label, /à vérifier/);
+    assert.equal(g1.fit['cv.model_a.en'] > 0, true);
+
+    // La veille la voit dans son contexte et lit de quoi la relire.
+    const ctx = await anon.get('/api/vie/runner/context', svc(runnerToken));
+    assert.ok(ctx.json.reviews.some((r) => r.generation_id === g1.id));
+    assert.equal(ctx.json.cv_templates.schema, 'vie-cv-templates/1');
+    const mat = await anon.get(`/api/vie/runner/generations/${g1.id}/review-material`, svc(runnerToken));
+    assert.equal(mat.status, 200, mat.text);
+    assert.equal(mat.json.content.cv.model_a.en.headline, 'Full-stack developer — web tools for sales teams');
+    assert.ok(mat.json.auto_check['cv.model_a.en']);
+    assert.ok(!mat.text.includes(fx('profile').contact.email), 'jamais de coordonnées');
+    assert.equal((await anon.get(`/api/vie/runner/generations/${g1.id}/review-material`, svc(deviceToken))).status, 401);
+
+    const bad = await runnerCall('post', `/generations/${g1.id}/review`, { verdict: 'peut-être', summary: 'x' });
+    assert.equal(bad.status, 422);
+    const review = {
+      verdict: 'adjust', summary: 'Cohérent avec l\'offre ; la gestion de projet mériterait une ligne.',
+      points: [{ level: 'warn', where: 'cv.model_a.en.summary', text: 'Le résumé ne cite pas la gestion de projet.' }],
+      missing: ['Gestion de projet'], suggestions: [{ where: 'cv.model_a.en.experiences[0]', text: 'Mentionner le suivi des agences.' }],
+    };
+    const rv = await runnerCall('post', `/generations/${g1.id}/review`, review);
+    assert.equal(rv.status, 200, rv.text);
+    assert.equal((await runnerCall('post', `/generations/${g1.id}/review`, review)).json.error, 'review_not_requested');
+    const d2 = await owner.get(`/api/vie/offers/${offerId}`);
+    assert.equal(d2.json.generations[0].review.state, 'done');
+    assert.equal(d2.json.generations[0].review.result.missing[0], 'Gestion de projet');
+    assert.ok(!(await anon.get('/api/vie/runner/context', svc(runnerToken))).json.reviews.some((r) => r.generation_id === g1.id));
+
+    // Je peux redemander une relecture.
+    assert.equal((await owner.post(`/api/vie/generations/${g1.id}/review-request`, W)).json.review_state, 'requested');
+  });
+
   test('« Candidature envoyée » : seule l\'action explicite, la veille ne peut pas le faire, version contrôlée', async () => {
     const d = await owner.get(`/api/vie/offers/${offerId}`);
     const v = d.json.offer.tracking.version;

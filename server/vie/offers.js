@@ -211,7 +211,7 @@ export function effectiveAvailability(row, data, localDate) {
 }
 
 export function docSummary(offerId) {
-  const gen = db.prepare(`SELECT id, version, status, created_at FROM vie_generations WHERE offer_id = ? ORDER BY version DESC LIMIT 1`).get(offerId);
+  const gen = db.prepare(`SELECT id, version, status, created_at, review_state FROM vie_generations WHERE offer_id = ? ORDER BY version DESC LIMIT 1`).get(offerId);
   if (!gen) return { state: 'none', label: 'Aucun document' };
   const rows = db.prepare(`SELECT format, status FROM vie_documents WHERE generation_id = ?`).all(gen.id);
   const base = rows.filter((r) => r.format !== 'pages');
@@ -227,7 +227,11 @@ export function docSummary(offerId) {
   const label = state === 'ready'
     ? (pagesState === 'ready' ? 'Word, PDF et Pages prêts' : `Word/PDF prêts, Pages ${pagesState === 'waiting' ? 'en attente' : 'non configuré'}`)
     : state === 'failed' ? 'Préparation en échec' : `Documents en préparation (${ready}/${base.length})`;
-  return { state, label, generation_id: gen.id, version: gen.version, ready, total: base.length, pages: pagesState, pages_ready: pagesReady };
+  // « Préparée mais à vérifier » : relecture demandée, la veille ne l'a pas
+  // encore rendue.
+  const review = gen.review_state || 'none';
+  const reviewLabel = review === 'requested' ? ' · à vérifier (relecture demandée)' : review === 'done' ? ' · relue par la veille' : '';
+  return { state, label: `${label}${reviewLabel}`, generation_id: gen.id, version: gen.version, ready, total: base.length, pages: pagesState, pages_ready: pagesReady, review };
 }
 
 // Le score est RECALCULÉ à chaque lecture depuis l'évaluation stockée, l'offre

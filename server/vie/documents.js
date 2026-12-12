@@ -8,6 +8,7 @@ import { ZipError, readZip, zipBuffers } from './render/zip.js';
 import { bundleName } from './naming.js';
 import { VieError, nowSec, parseJson, sha256 } from './util.js';
 import { CONTENTS } from './generation.js';
+import { reviewOut } from './review.js';
 
 // Documents rendus : manifeste, téléchargements (fichier seul ou ZIP privé),
 // et file du convertisseur Pages (Mac du propriétaire).
@@ -35,6 +36,8 @@ export function generationsFor(ownerId, offerId) {
   const gens = db.prepare(`SELECT * FROM vie_generations WHERE offer_id = ? AND owner_id = ? ORDER BY version DESC`).all(offerId, ownerId);
   return gens.map((g) => ({
     id: g.id, version: g.version, profile_version: g.profile_version, status: g.status, created_at: g.created_at,
+    source: g.source || 'runner', base_generation_id: g.base_generation_id || null, review: reviewOut(g),
+    fit: parseJson(g.validation, {}).fit || null,
     templates: parseJson(g.templates, {}), warnings: parseJson(g.validation, {}).warnings || [],
     documents: db.prepare(`SELECT * FROM vie_documents WHERE generation_id = ? ORDER BY kind DESC, variant, lang, format`).all(g.id).map(docOut),
   }));

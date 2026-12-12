@@ -12,170 +12,268 @@ const THEMES = {
   B: { body: 'Helvetica', bold: 'Helvetica-Bold', italic: 'Helvetica-Oblique', head: 'Times-Bold', headItalic: 'Times-Italic', accent: '#0F6E6E', muted: '#5F6B6B', size: 10 },
   L: { body: 'Helvetica', bold: 'Helvetica-Bold', italic: 'Helvetica-Oblique', head: 'Helvetica-Bold', accent: '#1F3A68', muted: '#5A6270', size: 10.5 },
 };
-const M = 51; // 1,8 cm
+const PAGE_W = 595.28;
+const PAGE_H = 841.89;
 const INK = '#1D1D1F';
-const clean = (s) => String(s ?? '').replace(/[  ]/g, ' ').replace(/‑/g, '-');
+// Resserrement progressif pour tenir sur une page : corps 10 → 8,5 pt,
+// marges 1,8 → 1,5 cm. En dessous, le texte devient pénible à lire : on
+// refuse plutôt que de rapetisser encore.
+export const SCALES = [1, 0.96, 0.92, 0.88, 0.85];
+export const marginAt = (k) => Math.max(42, Math.round(51 * k));
+const clean = (s) => String(s ?? '').replace(/[  ]/g, ' ').replace(/‑/g, '-');
 
-function ensureSpace(doc, needed) {
+// Contexte de mise en page : document, thème, échelle, et relevé facultatif
+// de ce qui est dessiné (pour l'aperçu à l'écran, identique au PDF).
+function context(doc, t, k, rec) {
+  const M = marginAt(k);
+  const z = (n) => n * k;
+  const rule = (x1, x2, y, color, w) => {
+    doc.moveTo(x1, y).lineTo(x2, y).lineWidth(w).strokeColor(color).stroke();
+    if (rec) rec.rules.push({ p: rec.page(), x1, x2, y, c: color, w });
+  };
+  return { doc, t, k, z, M, W: PAGE_W - 2 * M, rule };
+}
+
+function ensureSpace(c, needed) {
+  const { doc } = c;
   if (doc.y + needed > doc.page.height - doc.page.margins.bottom) doc.addPage();
 }
 
-// Coordonnées sur une ligne (repliée par segment si besoin), positions
-// calculées à la main : les liens restent cliquables, sans coupure au milieu.
-function contactLine(doc, t, contact, x, width, sep, size = 8.5) {
-  doc.font(t.body).fontSize(size);
+// Segments sur une ligne, repliés ENTRE les segments seulement (positions
+// calculées à la main) : un lien reste cliquable, « Korean — Beginner » ne se
+// coupe pas en deux.
+function inline(c, segs, x, width, sep, { size = 8.5, color, sepColor } = {}) {
+  const { doc, t, z } = c;
+  doc.font(t.body).fontSize(z(size));
   const sepW = doc.widthOfString(sep);
   const lineH = doc.currentLineHeight(true);
   let cx = x;
   let y = doc.y;
-  contact.forEach((c, i) => {
-    const txt = clean(c.text);
+  segs.forEach((sg, i) => {
+    const txt = clean(sg.text);
     const w = doc.widthOfString(txt);
     if (i && cx + sepW + w > x + width) { cx = x; y += lineH; }
-    else if (i) { doc.fillColor(t.muted).text(sep, cx, y, { lineBreak: false }); cx += sepW; }
-    doc.fillColor(c.link ? t.accent : t.muted).text(txt, cx, y, { lineBreak: false });
-    if (c.link) doc.link(cx, y, w, lineH, c.link);
+    else if (i) { doc.fillColor(sepColor || t.muted).text(sep, cx, y, { lineBreak: false }); cx += sepW; }
+    doc.fillColor(sg.link ? t.accent : color || t.muted).text(txt, cx, y, { lineBreak: false });
+    if (sg.link) doc.link(cx, y, w, lineH, sg.link);
     cx += w;
   });
   doc.x = x;
   doc.y = y + lineH;
 }
 
-function bullets(doc, t, items, x, width, glyph = '•') {
-  doc.font(t.body).fontSize(t.size).fillColor(INK);
+const contactLine = (c, contact, x, width, sep) => inline(c, contact, x, width, sep);
+
+function bullets(c, items, x, width, glyph = '•') {
+  const { doc, t, z } = c;
+  doc.font(t.body).fontSize(z(t.size)).fillColor(INK);
   for (const b of items) {
-    const h = doc.heightOfString(clean(b), { width: width - 12 });
-    ensureSpace(doc, Math.min(h, 40));
+    const h = doc.heightOfString(clean(b), { width: width - z(11) });
+    ensureSpace(c, Math.min(h, z(26)));
     const y = doc.y;
-    doc.fillColor(t.accent).text(glyph, x, y, { width: 10 });
-    doc.fillColor(INK).text(clean(b), x + 12, y, { width: width - 12, lineGap: 1 });
-    doc.moveDown(0.15);
+    doc.fillColor(t.accent).text(glyph, x, y, { width: z(10) });
+    doc.fillColor(INK).text(clean(b), x + z(11), y, { width: width - z(11), lineGap: z(0.8) });
+    doc.moveDown(0.1);
   }
 }
 
-function entryHead(doc, t, e, x, width) {
-  ensureSpace(doc, 46);
+function entryHead(c, e, x, width) {
+  const { doc, t, z } = c;
+  ensureSpace(c, z(40));
   const y = doc.y;
-  doc.font(t.body).fontSize(8.5);
+  doc.font(t.body).fontSize(z(8.5));
   const metaW = e.meta ? doc.widthOfString(clean(e.meta)) + 4 : 0;
-  doc.font(t.bold).fontSize(t.size + 0.5).fillColor(INK).text(clean(e.heading), x, y, { width: width - metaW - 8 });
+  doc.font(t.bold).fontSize(z(t.size + 0.5)).fillColor(INK).text(clean(e.heading), x, y, { width: width - metaW - 8 });
   const yAfter = doc.y;
-  if (e.meta) doc.font(t.body).fontSize(8.5).fillColor(t.muted).text(clean(e.meta), x, y + 1, { width, align: 'right' });
+  if (e.meta) doc.font(t.body).fontSize(z(8.5)).fillColor(t.muted).text(clean(e.meta), x, y + z(1), { width, align: 'right' });
   doc.y = Math.max(yAfter, doc.y);
-  if (e.sub) doc.font(t.italic).fontSize(9.5).fillColor(t.muted).text(clean(e.sub), x, doc.y, { width });
-  doc.moveDown(0.2);
+  if (e.sub) doc.font(t.italic).fontSize(z(9.3)).fillColor(t.muted).text(clean(e.sub), x, doc.y, { width });
+  doc.moveDown(0.12);
 }
 
-function cvA(doc, t, m) {
-  const W = doc.page.width - 2 * M;
-  doc.font(t.bold).fontSize(22).fillColor(t.accent).text(clean(m.name), M, M, { width: W });
-  if (m.headline) doc.font(t.body).fontSize(12).fillColor(t.muted).text(clean(m.headline), { width: W });
-  doc.moveDown(0.3);
-  contactLine(doc, t, m.contact, M, W, '  ·  ');
-  doc.moveDown(0.8);
+function skillLines(c, m, x, width) {
+  const { doc, t, z } = c;
+  for (const s of m.skills) {
+    doc.font(t.bold).fontSize(z(t.size)).fillColor(INK).text(`${clean(s.title)}${m.labels.colon}`, x, doc.y, { width, continued: true });
+    doc.font(t.body).text(clean(s.items.join(', ')), { lineGap: z(0.8) });
+    doc.moveDown(0.1);
+  }
+}
+
+function cvA(c, m) {
+  const { doc, t, z, M, W } = c;
+  doc.font(t.bold).fontSize(z(22)).fillColor(t.accent).text(clean(m.name), M, M, { width: W });
+  if (m.headline) doc.font(t.body).fontSize(z(12)).fillColor(t.muted).text(clean(m.headline), { width: W });
+  doc.moveDown(0.25);
+  contactLine(c, m.contact, M, W, '  ·  ');
+  doc.moveDown(0.35);
   const section = (title) => {
-    ensureSpace(doc, 60);
-    doc.moveDown(0.4);
-    doc.font(t.bold).fontSize(10.5).fillColor(t.accent).text(clean(title).toUpperCase(), M, doc.y, { width: W, characterSpacing: 0.6 });
-    const y = doc.y + 1;
-    doc.moveTo(M, y).lineTo(M + W, y).lineWidth(0.7).strokeColor(t.accent).stroke();
-    doc.y = y + 5;
+    ensureSpace(c, z(52));
+    doc.moveDown(0.45);
+    doc.font(t.bold).fontSize(z(10.5)).fillColor(t.accent).text(clean(title).toUpperCase(), M, doc.y, { width: W, characterSpacing: z(0.6) });
+    const y = doc.y + z(1);
+    c.rule(M, M + W, y, t.accent, 0.7);
+    doc.y = y + z(4);
   };
-  const entries = (list) => { for (const e of list) { entryHead(doc, t, e, M, W); bullets(doc, t, e.bullets, M + 4, W - 4); doc.moveDown(0.3); } };
-  if (m.summary) { section(m.labels.profile); doc.font(t.body).fontSize(t.size).fillColor(INK).text(clean(m.summary), M, doc.y, { width: W, lineGap: 1.5 }); }
+  const entries = (list) => list.forEach((e, i) => { if (i) doc.moveDown(0.3); entryHead(c, e, M, W); bullets(c, e.bullets, M + z(3), W - z(3)); });
+  if (m.summary) { section(m.labels.profile); doc.font(t.body).fontSize(z(t.size)).fillColor(INK).text(clean(m.summary), M, doc.y, { width: W, lineGap: z(1.2) }); }
   if (m.experience.length) { section(m.labels.experience); entries(m.experience); }
   if (m.education.length) { section(m.labels.education); entries(m.education); }
-  if (m.skills.length) {
-    section(m.labels.skills);
-    for (const s of m.skills) {
-      doc.font(t.bold).fontSize(t.size).fillColor(INK).text(`${clean(s.title)} : `, M, doc.y, { width: W, continued: true });
-      doc.font(t.body).text(clean(s.items.join(', ')));
-      doc.moveDown(0.15);
-    }
-  }
-  if (m.languages.length) { section(m.labels.languages); bullets(doc, t, m.languages.map((l) => l.text), M + 4, W - 4); }
-  if (m.interests.length) { section(m.labels.interests); doc.font(t.body).fontSize(t.size).fillColor(INK).text(clean(m.interests.join(' · ')), M, doc.y, { width: W }); }
+  if (m.skills.length) { section(m.labels.skills); skillLines(c, m, M, W); }
+  if (m.languages.length) { section(m.labels.languages); inline(c, m.languages, M, W, '   ·   ', { size: t.size, color: INK, sepColor: t.accent }); }
+  if (m.interests.length) { section(m.labels.interests); doc.font(t.body).fontSize(z(t.size)).fillColor(INK).text(clean(m.interests.join(' · ')), M, doc.y, { width: W }); }
 }
 
-function cvB(doc, t, m) {
-  const W = doc.page.width - 2 * M;
-  const SIDE = 125;
+function cvB(c, m) {
+  const { doc, t, z, M, W } = c;
+  const SIDE = z(118);
   const X = M + SIDE;
   const CW = W - SIDE;
   const lab = m.labels.short;
-  doc.font(t.head).fontSize(21).fillColor(t.accent).text(clean(m.name), M, M, { width: W });
-  if (m.headline) doc.font(t.headItalic).fontSize(12).fillColor(INK).text(clean(m.headline), { width: W });
-  doc.moveDown(0.3);
-  contactLine(doc, t, m.contact, M, W, '   |   ');
-  const y0 = doc.y + 4;
-  doc.moveTo(M, y0).lineTo(M + W, y0).lineWidth(0.8).strokeColor(t.accent).stroke();
-  doc.y = y0 + 10;
+  doc.font(t.head).fontSize(z(21)).fillColor(t.accent).text(clean(m.name), M, M, { width: W });
+  if (m.headline) doc.font(t.headItalic).fontSize(z(12)).fillColor(INK).text(clean(m.headline), { width: W });
+  doc.moveDown(0.25);
+  contactLine(c, m.contact, M, W, '   |   ');
+  const y0 = doc.y + z(3);
+  c.rule(M, M + W, y0, t.accent, 0.8);
+  doc.y = y0 + z(6);
   const label = (title) => {
-    ensureSpace(doc, 50);
+    ensureSpace(c, z(44));
     doc.moveDown(0.5);
     const y = doc.y;
-    doc.font(t.head).fontSize(10).fillColor(t.accent).text(clean(title), M, y, { width: SIDE - 12 });
+    doc.font(t.head).fontSize(z(10)).fillColor(t.accent).text(clean(title), M, y, { width: SIDE - z(10) });
     doc.y = y;
   };
   const entries = (title, list) => {
     if (!list.length) return;
     label(title);
-    list.forEach((e, i) => { if (i) doc.moveDown(0.3); entryHead(doc, t, e, X, CW); bullets(doc, t, e.bullets, X + 2, CW - 2, '–'); });
+    list.forEach((e, i) => { if (i) doc.moveDown(0.3); entryHead(c, e, X, CW); bullets(c, e.bullets, X + z(1), CW - z(1), '–'); });
   };
-  if (m.summary) { label(lab.profile); doc.font(t.body).fontSize(t.size).fillColor(INK).text(clean(m.summary), X, doc.y, { width: CW, lineGap: 1.5 }); }
+  if (m.summary) { label(lab.profile); doc.font(t.body).fontSize(z(t.size)).fillColor(INK).text(clean(m.summary), X, doc.y, { width: CW, lineGap: z(1.2) }); }
   entries(lab.experience, m.experience);
   entries(lab.education, m.education);
-  if (m.skills.length) {
-    label(lab.skills);
-    for (const s of m.skills) {
-      doc.font(t.bold).fontSize(t.size).fillColor(INK).text(`${clean(s.title)} : `, X, doc.y, { width: CW, continued: true });
-      doc.font(t.body).text(clean(s.items.join(', ')));
-      doc.moveDown(0.15);
-    }
-  }
+  if (m.skills.length) { label(lab.skills); skillLines(c, m, X, CW); }
   if (m.languages.length) {
     label(lab.languages);
-    for (const l of m.languages) { doc.font(t.body).fontSize(t.size).fillColor(INK).text(clean(l.text), X, doc.y, { width: CW }); doc.moveDown(0.1); }
+    for (const l of m.languages) {
+      doc.font(t.bold).fontSize(z(t.size)).fillColor(INK).text(clean(l.name), X, doc.y, { width: CW, continued: Boolean(l.level) });
+      if (l.level) doc.font(t.body).fillColor(INK).text(` — ${clean(l.level)}`);
+      doc.moveDown(0.05);
+    }
   }
-  if (m.interests.length) { label(lab.interests); doc.font(t.body).fontSize(t.size).fillColor(INK).text(clean(m.interests.join(' · ')), X, doc.y, { width: CW }); }
+  if (m.interests.length) { label(lab.interests); doc.font(t.body).fontSize(z(t.size)).fillColor(INK).text(clean(m.interests.join(' · ')), X, doc.y, { width: CW }); }
 }
 
-function letter(doc, t, m) {
-  const W = doc.page.width - 2 * M;
-  doc.font(t.bold).fontSize(14).fillColor(t.accent).text(clean(m.name), M, M, { width: W });
-  for (const c of m.contact) doc.font(t.body).fontSize(9.5).fillColor(c.link ? t.accent : t.muted).text(clean(c.text), M, doc.y, { width: W, link: c.link || null, underline: false });
+function letter(c, m) {
+  const { doc, t, z, M, W } = c;
+  doc.font(t.bold).fontSize(z(14)).fillColor(t.accent).text(clean(m.name), M, M, { width: W });
+  for (const ct of m.contact) doc.font(t.body).fontSize(z(9.5)).fillColor(ct.link ? t.accent : t.muted).text(clean(ct.text), M, doc.y, { width: W, link: ct.link || null, underline: false });
   doc.moveDown(1.2);
   const RX = M + W * 0.55;
-  m.recipient.forEach((r, i) => doc.font(i ? t.body : t.bold).fontSize(t.size).fillColor(INK).text(clean(r), RX, doc.y, { width: W * 0.45 }));
+  m.recipient.forEach((r, i) => doc.font(i ? t.body : t.bold).fontSize(z(t.size)).fillColor(INK).text(clean(r), RX, doc.y, { width: W * 0.45 }));
   doc.moveDown(1);
-  doc.font(t.body).fontSize(t.size).fillColor(INK).text(clean(m.dateLine), M, doc.y, { width: W, align: 'right' });
+  doc.font(t.body).fontSize(z(t.size)).fillColor(INK).text(clean(m.dateLine), M, doc.y, { width: W, align: 'right' });
   doc.moveDown(1.2);
-  doc.font(t.bold).text(`${clean(m.subjectLabel)} : ${clean(m.subject)}`, M, doc.y, { width: W });
+  doc.font(t.bold).text(`${clean(m.subjectLabel)}${m.colon || ' : '}${clean(m.subject)}`, M, doc.y, { width: W });
   doc.moveDown(1);
   doc.font(t.body).text(clean(m.salutation), M, doc.y, { width: W });
   doc.moveDown(0.7);
-  for (const p of m.paragraphs) { doc.text(clean(p), M, doc.y, { width: W, align: 'justify', lineGap: 2 }); doc.moveDown(0.7); }
-  doc.text(clean(m.closing), M, doc.y, { width: W, lineGap: 2 });
+  for (const p of m.paragraphs) { doc.text(clean(p), M, doc.y, { width: W, align: 'justify', lineGap: z(2) }); doc.moveDown(0.7); }
+  doc.text(clean(m.closing), M, doc.y, { width: W, lineGap: z(2) });
   doc.moveDown(2);
   doc.font(t.bold).text(clean(m.signature), M, doc.y, { width: W, align: 'right' });
 }
 
-export function renderPdf(model, { title, gabarit, date = new Date() }) {
+// Relevé de ce que pdfkit dessine réellement (fragments de ligne déjà coupés
+// et alignés) : l'aperçu à l'écran rejoue ces positions, il ne recalcule rien.
+function instrument(doc) {
+  let page = 0;
+  let color = INK;
+  const rec = { items: [], rules: [], page: () => page };
+  const fill = doc.fillColor.bind(doc);
+  doc.fillColor = (col, o) => { color = col; return fill(col, o); };
+  doc.on('pageAdded', () => { page += 1; });
+  // `_fragment` : point d'entrée unique du texte déjà coupé et aligné.
+  const frag = doc._fragment.bind(doc);
+  doc._fragment = (text, x, y, options) => {
+    const str = String(text).replace(/\n/g, '');
+    if (str) {
+      const size = doc._fontSize;
+      const font = doc._font;
+      const align = options.width ? options.align || 'left' : 'left';
+      const w = doc.widthOfString(str.replace(/\s+$/, ''), options);
+      rec.items.push({
+        p: page, t: str, x: align === 'right' ? x + options.lineWidth - w : x, y: y + (font.ascender / 1000) * size, w,
+        f: font.name, s: size, c: color, j: align === 'justify' ? options.lineWidth : 0, ls: options.characterSpacing || 0,
+      });
+    }
+    return frag(text, x, y, options);
+  };
+  return rec;
+}
+
+function newDoc(model, k, { title, date } = {}) {
+  const M = marginAt(k);
+  return new PDFDocument({
+    size: 'A4', margins: { top: M, bottom: M, left: M, right: M },
+    info: { Title: title || '', Author: model.name, Creator: 'titisite', CreationDate: date || new Date(0), ModDate: date || new Date(0) },
+    lang: model.lang === 'en' ? 'en-GB' : 'fr-FR', displayTitle: true, bufferPages: false, autoFirstPage: true,
+  });
+}
+
+function draw(doc, model, gabarit, k, rec) {
   const t = THEMES[gabarit] || THEMES.A;
+  const c = context(doc, t, k, rec);
+  if (model.kind === 'letter') letter(c, model);
+  else if (gabarit === 'B') cvB(c, model);
+  else cvA(c, model);
+  return c;
+}
+
+// Mise en page à blanc (aucun octet produit) : nombre de pages, hauteur
+// atteinte, et relevé pour l'aperçu.
+function dryRun(model, gabarit, k) {
+  const doc = newDoc(model, k);
+  const rec = instrument(doc);
+  const c = draw(doc, model, gabarit, k, rec);
+  const pages = rec.page() + 1;
+  const usable = PAGE_H - 2 * c.M;
+  const overflow = pages > 1 ? (pages - 2) * usable + (doc.y - c.M) : 0;
+  const lineH = c.z((THEMES[gabarit] || THEMES.A).size) * 1.25;
+  return { pages, rec, overflowLines: Math.ceil(overflow / lineH) };
+}
+
+// Ajustement sur une page : plus grande échelle qui tient. Sinon, ce qui
+// dépasse à la plus petite, en lignes — c'est ce qu'il faut couper.
+export function fitPage(model, gabarit) {
+  let last = null;
+  for (const k of SCALES) {
+    last = { k, ...dryRun(model, gabarit, k) };
+    if (last.pages <= 1) return { fits: true, scale: k, pages: 1, overflow_lines: 0, rec: last.rec };
+  }
+  return { fits: false, scale: last.k, pages: last.pages, overflow_lines: last.overflowLines, rec: last.rec };
+}
+
+// Aperçu : relevé de la mise en page RETENUE, page par page.
+export function layoutPreview(model, gabarit) {
+  const f = fitPage(model, gabarit);
+  const pages = Array.from({ length: f.pages }, (_, p) => ({
+    items: f.rec.items.filter((i) => i.p === p).map(({ p: _p, ...i }) => i),
+    rules: f.rec.rules.filter((r) => r.p === p).map(({ p: _p, ...r }) => r),
+  }));
+  return { size: { w: PAGE_W, h: PAGE_H }, fit: { fits: f.fits, scale: f.scale, pages: f.pages, overflow_lines: f.overflow_lines }, pages };
+}
+
+export function renderPdf(model, { title, gabarit, date = new Date(), scale } = {}) {
+  const k = scale || fitPage(model, gabarit).scale;
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({
-      size: 'A4', margins: { top: M, bottom: M, left: M, right: M },
-      info: { Title: title, Author: model.name, Creator: 'titisite', CreationDate: date, ModDate: date },
-      lang: model.lang === 'en' ? 'en-GB' : 'fr-FR', displayTitle: true, bufferPages: false, autoFirstPage: true,
-    });
+    const doc = newDoc(model, k, { title, date });
     const chunks = [];
-    doc.on('data', (c) => chunks.push(c));
+    doc.on('data', (ch) => chunks.push(ch));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
     try {
-      if (model.kind === 'letter') letter(doc, t, model);
-      else if (gabarit === 'B') cvB(doc, t, model);
-      else cvA(doc, t, model);
+      draw(doc, model, gabarit, k, null);
       doc.end();
     } catch (err) { reject(err); }
   });

@@ -5,6 +5,7 @@ import {
   AVAILABILITY, BAD, Badge, Btn, COUNTRY, MUTED, Meter, NS, Notice, OK, OUTCOMES, PROVENANCE, Panel, STATE, ScoreRing, WARN, daysUntil,
   errText, fmtDate, fmtTs, isMuted, reviewReason, scoreRef, show, toneOf,
 } from './ui';
+import { CvEditor, DOCS, Messages, ReviewPanel } from './CvEditor';
 
 // Dossier d'une offre. Ordre pensé pour le téléphone : ce qu'il faut savoir,
 // ce qu'il faut faire, les fichiers, puis le détail.
@@ -146,6 +147,18 @@ function FileMatrix({ generation }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+// Une page par document : la taille n'est mentionnée que si le texte a dû
+// être resserré.
+function FitSummary({ fit }) {
+  if (!fit) return null;
+  const tight = DOCS.filter(([k]) => fit[k] && fit[k] < 1);
+  return (
+    <p className="vie-small vie-muted" style={{ margin: '8px 0 0' }}>
+      Chaque document tient sur une page{tight.length ? ` — texte resserré : ${tight.map(([k, l]) => `${l} ${Math.round(fit[k] * 100)} %`).join(', ')}` : ''}.
+    </p>
   );
 }
 
@@ -372,6 +385,8 @@ export function OfferDossier() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [genIdx, setGenIdx] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(null);
   const { hash } = useLocation();
 
   const load = useCallback(async () => {
@@ -447,18 +462,40 @@ export function OfferDossier() {
         <label className="vie-small">
           <span className="vie-sr">Version</span>
           <select className="vie-select" value={genIdx} onChange={(e) => setGenIdx(Number(e.target.value))}>
-            {gens.map((g, i) => <option key={g.id} value={i}>Version {g.version}{o.tracking?.applied_generation_id === g.id ? ' (envoyée)' : ''}</option>)}
+            {gens.map((g, i) => <option key={g.id} value={i}>Version {g.version}{g.source === 'owner' ? ' · modifiée' : ''}{g.review?.state === 'requested' ? ' · à vérifier' : ''}{o.tracking?.applied_generation_id === g.id ? ' (envoyée)' : ''}</option>)}
           </select>
         </label>
       )}>
         <p className="vie-small" style={{ marginTop: 0, color: o.documents.state === 'ready' ? OK : MUTED }}>{o.documents.label}</p>
+        {saved && <div style={{ marginBottom: 10 }}><Notice tone="ok" role="status">{saved}</Notice></div>}
         {gen ? (
           <>
+            <div className="vie-row" style={{ marginBottom: 10 }}>
+              <Btn variant={editing ? 'ghost' : 'primary'} onClick={() => setEditing((v) => !v)} aria-expanded={editing}>{editing ? 'Fermer l\'éditeur' : 'Voir et modifier'}</Btn>
+              <span className="vie-small vie-muted">
+                {gen.source === 'owner' ? `Version ${gen.version} modifiée à la main` : `Version ${gen.version} préparée par la veille`} · profil v{gen.profile_version} · {fmtTs(gen.created_at)}
+              </span>
+            </div>
+            {editing && (
+              <div className="vie-panel" style={{ marginBottom: 12, padding: 12, background: 'rgba(0,0,0,0.18)' }}>
+                <CvEditor
+                  key={gen.id} offerId={o.id} generation={gen} onClose={() => setEditing(false)}
+                  onSaved={async (r) => { setEditing(false); setSaved(`Version ${r.version} enregistrée, à vérifier : la veille la relira à son prochain passage.`); setGenIdx(0); await load(); }}
+                />
+              </div>
+            )}
+            <ReviewPanel generation={gen} onChange={load} />
+            <h3 className="vie-h3">Télécharger</h3>
             <Downloads offerId={o.id} generation={gen} appliedId={o.tracking?.applied_generation_id} />
             <h3 className="vie-h3">Fichiers</h3>
             <FileMatrix generation={gen} />
-            {gen.warnings?.length > 0 && <p className="vie-small" style={{ color: WARN }}>À relire : {gen.warnings.map((w) => w.detail || w.code).join(' ; ')}</p>}
-            <p className="vie-small vie-muted">Profil v{gen.profile_version} · préparée le {fmtTs(gen.created_at)}</p>
+            <FitSummary fit={gen.fit} />
+            {gen.warnings?.length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                <p className="vie-small" style={{ margin: '0 0 4px', color: WARN }}>À relire :</p>
+                <Messages warnings={gen.warnings} />
+              </div>
+            )}
           </>
         ) : (
           <p className="vie-muted">

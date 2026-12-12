@@ -3,6 +3,7 @@ import { api } from '../../api/client';
 import {
   BAD, Badge, Btn, MUTED, Notice, OK, Panel, WARN, errText, fmtTs,
 } from './ui';
+import { ProfileForm } from './ProfileForm';
 
 // Réglages : notifications et rappel, appareils, profil de référence, modèles
 // d'origine, préférences, accès de service, formats, diagnostics.
@@ -153,27 +154,53 @@ function Credentials({ access, reload }) {
   );
 }
 
+// Une langue saisie en texte libre (« courant (TOEIC 940) ») arrive avec ce
+// que le serveur en a compris : le formulaire part de là, en clair.
+function forForm(src) {
+  if (!src?.data) return null;
+  const facts = src.language_facts || [];
+  return {
+    ...src.data,
+    languages: (src.data.languages || []).map((l, i) => ({
+      ...l,
+      cefr: l.cefr || facts[i]?.cefr || undefined,
+      exam: l.exam || facts[i]?.exam || undefined,
+      show_cefr: typeof l.show_cefr === 'boolean' ? l.show_cefr : Boolean(facts[i]?.show_cefr),
+    })),
+  };
+}
+
 function ProfileSection() {
   const fn = useCallback(() => api.vie.profile(), []);
   const [data, load, error] = useLoad(fn);
+  const [form, setForm] = useState(null);
   const [json, setJson] = useState('');
   const [divs, setDivs] = useState([]);
   const [msg, setMsg] = useState(null);
+  const [dirty, setDirty] = useState(false);
   useEffect(() => {
     const src = data?.draft || data?.validated;
-    if (src) { setJson(JSON.stringify(src.data, null, 2)); setDivs(data?.draft?.divergences || []); }
+    if (src) { const f = forForm(src); setForm(f); setJson(JSON.stringify(f, null, 2)); setDivs(data?.draft?.divergences || []); setDirty(false); }
   }, [data]);
   const v = data?.validated;
   const d = data?.draft;
+  const change = (next) => { setForm(next); setJson(JSON.stringify(next, null, 2)); setDirty(true); };
+  const applyJson = () => {
+    try { const parsed = JSON.parse(json); setForm(parsed); setDirty(true); setMsg({ tone: 'ok', text: 'JSON appliqué au formulaire (pas encore enregistré).' }); } catch { setMsg({ tone: 'bad', text: 'JSON invalide.' }); }
+  };
   const saveDraft = async () => {
-    let parsed;
-    try { parsed = JSON.parse(json); } catch { setMsg({ tone: 'bad', text: 'JSON invalide.' }); return; }
-    try { await api.vie.saveDraft({ data: parsed, divergences: divs }); setMsg({ tone: 'ok', text: 'Brouillon enregistré.' }); await load(); } catch (e) { setMsg({ tone: 'bad', text: errText(e) }); }
+    try {
+      const r = await api.vie.saveDraft({ data: form, divergences: divs });
+      setMsg({ tone: 'ok', text: `Brouillon v${r.draft_version} enregistré. Valide-le pour qu'il serve aux documents et au score.` });
+      await load();
+    } catch (e) {
+      const field = e.body?.field ? ` (${e.body.field})` : '';
+      setMsg({ tone: 'bad', text: `${errText(e)}${field}` });
+    }
   };
   const validate = async () => {
-    try { await api.vie.validateProfile(d.version); setMsg({ tone: 'ok', text: `Profil v${d.version} validé.` }); await load(); } catch (e) { setMsg({ tone: 'bad', text: errText(e) }); }
+    try { await api.vie.validateProfile(d.version); setMsg({ tone: 'ok', text: `Profil v${d.version} validé : les prochains documents l'utiliseront.` }); await load(); } catch (e) { setMsg({ tone: 'bad', text: errText(e) }); }
   };
-  const p = (d || v)?.data;
   return (
     <Panel title="Profil de référence" id="profil">
       {error && <Notice tone="bad">{error}</Notice>}
@@ -182,11 +209,6 @@ function ProfileSection() {
         {v ? ` Version validée : v${v.version} (${fmtTs(v.validated_at, { time: false })}).` : ' Aucune version validée.'}
         {d ? ` Brouillon en cours : v${d.version} (${d.source === 'runner' ? 'proposé par la veille' : 'modifié par moi'}).` : ''}
       </p>
-      {p && (
-        <div className="vie-small" style={{ marginBottom: 10 }}>
-          <strong>{p.identity?.first_name} {p.identity?.last_name}</strong> — {p.experiences?.length || 0} expérience(s), {p.education?.length || 0} formation(s), langues : {(p.languages || []).map((l) => `${l.label_fr || l.code} ${l.level || ''}`).join(', ') || '—'}
-        </div>
-      )}
       {divs.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
           <h3 className="vie-h3">Divergences entre mes anciens CV</h3>
@@ -195,19 +217,23 @@ function ProfileSection() {
               <div className="vie-small"><strong>{x.field}</strong> : {(x.values || []).map((y) => `${y.source} → ${y.value}`).join(' · ')}</div>
               <label className="vie-field" style={{ marginTop: 6 }}>
                 <span>Résolution (valeur retenue et pourquoi)</span>
-                <input className="vie-input" value={x.resolution || ''} onChange={(e) => setDivs(divs.map((y, j) => (j === i ? { ...y, resolution: e.target.value } : y)))} />
+                <input className="vie-input" value={x.resolution || ''} onChange={(e) => { setDivs(divs.map((y, j) => (j === i ? { ...y, resolution: e.target.value } : y))); setDirty(true); }} />
               </label>
             </div>
           ))}
         </div>
       )}
-      <details>
-        <summary className="vie-small" style={{ cursor: 'pointer' }}>Modifier le profil (JSON)</summary>
-        <textarea className="vie-textarea" style={{ minHeight: 260, fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12.5, marginTop: 8 }} value={json} onChange={(e) => setJson(e.target.value)} aria-label="Profil au format JSON" spellCheck={false} />
+      {form ? <ProfileForm value={form} onChange={change} /> : !error && <p className="vie-muted">Chargement…</p>}
+      <details style={{ marginTop: 12 }}>
+        <summary className="vie-small" style={{ cursor: 'pointer' }}>Avancé : le profil en JSON</summary>
+        <p className="vie-small vie-muted">Le formulaire l&apos;écrit pour moi ; inutile d&apos;y toucher. Modifié ici, il faut l&apos;appliquer au formulaire.</p>
+        <textarea className="vie-textarea" style={{ minHeight: 260, fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12.5 }} value={json} onChange={(e) => setJson(e.target.value)} aria-label="Profil au format JSON" spellCheck={false} />
+        <Btn onClick={applyJson}>Appliquer au formulaire</Btn>
       </details>
-      <div className="vie-row" style={{ marginTop: 10 }}>
-        <Btn onClick={saveDraft}>Enregistrer le brouillon</Btn>
-        {d && <Btn variant="primary" onClick={validate} disabled={divs.some((x) => !x.resolution)}>Valider la v{d.version}</Btn>}
+      <div className="vie-row vie-sticky" style={{ marginTop: 10, paddingBottom: 6 }}>
+        <Btn variant={dirty ? 'primary' : 'ghost'} onClick={saveDraft} disabled={!form}>Enregistrer le brouillon</Btn>
+        {d && <Btn variant={dirty ? 'ghost' : 'primary'} onClick={validate} disabled={dirty || divs.some((x) => !x.resolution)} title={dirty ? 'Enregistre d\'abord le brouillon' : undefined}>Valider la v{d.version}</Btn>}
+        {dirty && <span className="vie-small" style={{ color: WARN }}>Modifications non enregistrées</span>}
       </div>
       {msg && <div style={{ marginTop: 10 }}><Notice tone={msg.tone} role="status">{msg.text}</Notice></div>}
     </Panel>

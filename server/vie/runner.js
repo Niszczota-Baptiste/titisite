@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import { db } from '../db.js';
 import { listTemplates, profileForRunner, validatedProfile } from './profile.js';
+import { describeTemplates } from './render/templates.js';
+import { pendingReviews } from './review.js';
 import { getSettings } from './settings.js';
 import { runnerState } from './tracking.js';
 import { VieError, cleanStr, nowSec, parseJson, uuid } from './util.js';
@@ -78,6 +80,11 @@ export function runnerContext(ownerId) {
     // `wanted` : offre que la veille n'avait pas retenue mais que j'ai marquée
     // « Intéressante » — elle reçoit ses documents comme une offre retenue.
     known_offers: known.map((k) => ({ ...k, retained: !!k.retained, state: runnerState(k.state), wanted: k.state === 'shortlisted' })),
+    // Emplacements des gabarits à remplir et leurs bornes (une page).
+    cv_templates: describeTemplates(),
+    // Versions « à vérifier » : à relire (GET …/generations/:id/review-material)
+    // puis POST …/generations/:id/review.
+    reviews: pendingReviews(ownerId),
   };
 }
 

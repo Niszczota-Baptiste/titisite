@@ -19,11 +19,14 @@ de charges : `test/fixtures/vie/`.
 3. [Suivi et statistiques](#suivi-et-statistiques)
 4. [Contrat de la veille](#contrat-de-la-veille-vie-runner1)
 5. [Documents](#documents)
-6. [Pages natif](#pages)
-7. [Notifications et Mon Focus](#notifications)
-8. [Configuration](#configuration)
-9. [Sauvegarde et restauration](#sauvegarde-et-restauration)
-10. [Tests et limites](#tests-et-limites)
+6. [Moteur de CV : gabarits, une page, aperçu](#moteur-de-cv)
+7. [Corriger à la main et faire vérifier](#corriger-à-la-main-et-faire-vérifier)
+8. [Profil : le formulaire](#profil--le-formulaire)
+9. [Pages natif](#pages)
+10. [Notifications et Mon Focus](#notifications)
+11. [Configuration](#configuration)
+12. [Sauvegarde et restauration](#sauvegarde-et-restauration)
+13. [Tests et limites](#tests-et-limites)
 
 ## Accès
 
@@ -157,8 +160,9 @@ node scripts/vie-runner.mjs run-finish "$RUN" completed couverture.json
 | Offre | `POST /runner/offers` | voir `test/fixtures/vie/offer.json` ; 201 créée, 200 mise à jour |
 | Vérification | `POST /runner/offers/:id/check` | `{ check_ok: true, availability }` ou `{ check_ok: false }` : une lecture ratée ne ferme jamais une offre |
 | Profil | `PUT /runner/profile-draft` | brouillon + divergences ; **je** le valide sur le site |
-| Adaptation | `POST /runner/offers/:id/generations` | voir `test/fixtures/vie/generation.json` ; exige `profile_version` = version validée |
+| Adaptation | `POST /runner/offers/:id/generations` | voir `test/fixtures/vie/generation.json` ; exige `profile_version` = version validée ; remplit les emplacements de `context.cv_templates` |
 | État | `GET /runner/generations/:id` | statut de chaque fichier |
+| Relecture | `GET /runner/generations/:id/review-material` puis `POST /runner/generations/:id/review` | pour chaque entrée de `context.reviews` : une version que **j'ai** corrigée et soumise ; l'avis est un texte, jamais une modification |
 
 Règles de l'import :
 
@@ -199,6 +203,13 @@ Règles de l'adaptation (refus `422` avec la liste des erreurs) :
   (`[Entreprise]`, `XXX`, `Lorem`…), aucun terme interdit du profil (anciens
   noms d'entreprise…), aucune coordonnée : le rendu les injecte.
 - La lettre nomme l'entreprise, le poste et la référence.
+- Les emplacements du gabarit sont respectés (nombre d'entrées, de puces,
+  longueur) et chaque document **tient sur une page** (`too_long`, mesuré sur
+  le PDF) — voir [Moteur de CV](#moteur-de-cv).
+- Dans un document **anglais**, un nom de groupe de compétences ou un centre
+  d'intérêt sans forme anglaise est refusé (`untranslated`) : la traduction
+  vient du profil (`group_en`, `label_en`) ou de la veille, jamais du français
+  imprimé tel quel.
 
 ## Documents
 
@@ -227,6 +238,83 @@ Une adaptation = une **version**. Elle produit 18 lignes : 6 contenus
 
 États affichés : « Word et PDF prêts, Pages en attente » (convertisseur
 configuré), « Pages natif : non configuré » (aucun jeton convertisseur actif).
+
+## Moteur de CV
+
+Le site met en page lui-même ; la veille ne fournit que du **contenu dans des
+emplacements**. `GET /runner/context` les décrit (`cv_templates`, schéma
+`vie-cv-templates/1`, source `server/vie/render/templates.js`) :
+
+| Emplacement | Modèle A | Modèle B | Lettre |
+|---|---|---|---|
+| Accroche | 90 car. | 90 car. | objet |
+| Résumé | 420 car. | 420 car. | — |
+| Expériences | 5 au plus, 3 puces chacune, 13 en tout, 160 car. | 5, 3 puces, 11 en tout, 140 car. | — |
+| Formations | 3, 2 puces de 120 car. | 3, 1 puce de 110 car. | — |
+| Compétences | 4 groupes × 8 | 4 groupes × 8 | — |
+| Centres d'intérêt | 4 | 4 | — |
+| Paragraphes | — | — | 2 à 5, 900 car. |
+
+Ce que le site remplit seul, à partir du profil validé, et que la veille ne
+peut pas écrire : nom, coordonnées, intitulés, employeurs, lieux, dates et
+**langues**. Conséquences :
+
+- **Ordre antichronologique imposé** : expériences et formations sont triées
+  par date de fin (en cours d'abord), puis de début, quel que soit l'ordre du
+  contenu (`model.js#byRecency`).
+- **Langues traduites** : le profil garde un niveau normalisé (`cefr` :
+  `native`, `C2`…`A1`) et une certification (`exam`) ; le CV imprime
+  « Anglais — Courant · TOEIC 940 » ou « English — Fluent · TOEIC 940 »
+  (`languages.js`). Le code CECRL n'apparaît que si je l'ai demandé
+  (`show_cefr`) ; la note privée (`evidence`) n'est **jamais** imprimée.
+- **Une page** : `pdf.js#fitPage` mesure le document à l'échelle 1, puis
+  0,96 / 0,92 / 0,88 / 0,85 (police, interlignes et marges ensemble). Si même
+  0,85 déborde, la version est refusée avec le nombre de lignes en trop. Le
+  Word reprend la même échelle ; sa mise en page reste celle de Word, donc
+  « une page » y est très probable mais seul le PDF est mesuré.
+- **Aperçu fidèle** : le moteur enregistre ce qu'il dessine (texte, position,
+  police, couleur, filets) et l'interface le rejoue en SVG
+  (`layoutPreview`) — il n'y a pas de second calcul de mise en page côté
+  navigateur.
+
+## Corriger à la main et faire vérifier
+
+Dans le dossier d'une offre, **Documents → Voir et modifier** ouvre l'éditeur :
+les champs du gabarit à gauche (compteurs de caractères, puces réordonnables,
+faits du profil sous chaque entrée), l'aperçu à droite (onglets « Modifier /
+Aperçu » sur téléphone), recalculé ~0,6 s après la frappe
+(`POST /api/vie/offers/:id/preview`, rien n'est enregistré).
+
+- **Enregistrer une nouvelle version** (`POST /api/vie/offers/:id/generations`,
+  `{ base_generation_id, content }`) crée la version N+1 ; l'ancienne n'est
+  jamais modifiée. Les règles de fond restent bloquantes (référence inconnue,
+  gabarit, terme interdit, coordonnées, page qui déborde) ; les dépassements
+  d'emplacement et les chiffres absents du profil deviennent des
+  **avertissements** : c'est moi qui écris.
+- Une version modifiée naît **« préparée — à vérifier »** : la veille la
+  relit à son passage suivant (chaque matin, ou en lançant la tâche planifiée
+  à la main). Elle reçoit l'offre et le contenu — jamais mes coordonnées — et
+  rend `{ verdict: ok|adjust|mismatch, summary, points[], missing[],
+  suggestions[] }`, affiché sous l'éditeur. Elle **ne modifie rien**.
+- Un contrôle automatique accompagne chaque aperçu : mots-clés de l'annonce
+  (`mission.skills`) présents ou absents du texte, correspondance exacte.
+- **Redemander une vérification** (`POST /api/vie/generations/:id/review-request`)
+  relance la relecture d'une version déjà relue.
+
+## Profil : le formulaire
+
+**Réglages → Profil de référence** est un formulaire : identité,
+coordonnées, langues (langue, niveau à choisir, certification, note privée,
+case « afficher le code CECRL », ligne imprimée en FR et en EN sous chaque
+langue), expériences et formations (lieu et intitulé FR/EN, dates AAAA-MM,
+faits un par ligne), compétences (nom du groupe FR **et EN**), centres
+d'intérêt FR/EN, certifications, garde-fous. Le JSON reste accessible sous
+« Avancé », mais il n'y a plus à y toucher. Enregistrer crée un brouillon ;
+le valider le rend utilisable par le score et les documents.
+
+`src/components/vie/levels.js` est le miroir d'affichage de
+`server/vie/languages.js` (même tables, même phrase) ; un test vérifie que
+l'aperçu du formulaire et le CV impriment la même ligne.
 
 ## Pages
 
@@ -370,7 +458,7 @@ convertisseur, appareils) survivent à la restauration ; un appareil associé
 ## Tests et limites
 
 ```bash
-node --test test/vie.test.js test/vie-logic.test.js
+node --test test/vie.test.js test/vie-logic.test.js test/vie-cv.test.js
 ```
 
 `test/vie.test.js` démarre un vrai serveur (accès, import, notification,
@@ -386,5 +474,9 @@ Limites connues :
   par un paquet construit.
 - Le rendu DOCX/PDF suit une mise en page fixe par modèle ; mes originaux
   déposés servent de référence à la veille, pas de gabarit au moteur.
+- `test/vie-cv.test.js` : langues, tri, libellés anglais, mesure d'une page,
+  aperçu, échelle du Word, modes de validation, relecture.
+- La relecture d'une version corrigée attend le passage suivant de la veille :
+  rien n'est instantané.
 - Le score dépend des `match` fournis par la veille : le site les borne et les
   pondère, il ne lit pas l'annonce lui-même.

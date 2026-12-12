@@ -86,7 +86,12 @@ export const LEVEL_NAMES = ['aucun', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 function profileLanguage(profile, code) {
   const l = (profile?.languages || []).find((x) => langCode(x.code || x.language || x.label) === code);
   if (!l) return { level: null, text: null };
-  return { level: parseLevel(l.level), text: typeof l.level === 'string' ? l.level.slice(0, 80) : null };
+  // Niveau choisi dans le formulaire du profil (`cefr`) d'abord, sinon le
+  // texte saisi ; la certification complète le texte affiché.
+  const fixed = l.cefr === 'native' ? 6 : ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].indexOf(l.cefr) + 1;
+  const text = [typeof l.level === 'string' ? l.level : '', typeof l.exam === 'string' && !String(l.level || '').includes(l.exam) ? l.exam : '']
+    .filter(Boolean).join(' · ').slice(0, 80) || null;
+  return { level: fixed > 0 ? fixed : parseLevel(l.level), text };
 }
 
 // Exigences linguistiques de l'offre comparées au profil validé.

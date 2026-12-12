@@ -161,6 +161,17 @@ export function migrateVie(db, ensureColumn) {
     );
   `);
 
+  // Une version peut venir de la veille ou de moi (modifiée à la main, à
+  // partir d'une version précédente). Relecture : « requested » = préparée
+  // mais à vérifier, la veille la relit à son prochain passage ; « done » =
+  // retour reçu (`review`, JSON). Le site ne relit rien lui-même.
+  ensureColumn('vie_generations', 'source', `TEXT NOT NULL DEFAULT 'runner'`);
+  ensureColumn('vie_generations', 'base_generation_id', 'TEXT');
+  ensureColumn('vie_generations', 'review_state', `TEXT NOT NULL DEFAULT 'none'`);
+  ensureColumn('vie_generations', 'review', 'TEXT');
+  ensureColumn('vie_generations', 'review_requested_at', 'INTEGER');
+  ensureColumn('vie_generations', 'reviewed_at', 'INTEGER');
+
   db.exec(`
     CREATE TABLE IF NOT EXISTS vie_documents (
       id             TEXT PRIMARY KEY,
