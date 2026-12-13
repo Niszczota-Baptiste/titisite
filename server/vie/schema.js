@@ -141,6 +141,8 @@ export function migrateVie(db, ensureColumn) {
   db.exec(`CREATE INDEX IF NOT EXISTS idx_vie_tracking_owner ON vie_tracking(owner_id, state);`);
   // Suite d'une candidature (entretien, issue) et « Pas intéressante », qui
   // remplace l'ancien « Archiver » : mêmes offres, un seul nom.
+  // Style par défaut des CV (JSON, normalisé à la lecture : settings.js).
+  ensureColumn('vie_settings', 'cv_style', "TEXT NOT NULL DEFAULT '{}'");
   ensureColumn('vie_tracking', 'interview_at', 'INTEGER');
   ensureColumn('vie_tracking', 'outcome_at', 'INTEGER');
   db.exec(`UPDATE vie_tracking SET state = 'declined' WHERE state = 'archived'`);

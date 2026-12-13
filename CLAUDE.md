@@ -117,7 +117,15 @@ Single-process Node app:
   ni coordonnées, et son brouillon de profil ne peut pas les effacer (`keepHidden`).
   Mots-clés : `mission.keywords` de la veille, sinon tirés de `mission.skills`
   (`review.js#offerKeywords`), comparés par mot entier.
-  L'aperçu rejoue en SVG la liste d'affichage du moteur PDF (pas de second calcul).
+  L'aperçu rejoue en SVG la liste d'affichage du moteur PDF (pas de second calcul) ;
+  chaque texte y porte sa SOURCE (`boxes` : `exp:<ref>:<j>` = j-ième puce NON
+  VIDE, `section:…`, `profile:…`) et les textes modifiables sont mesurés
+  (`blocks`) → édition sur la page (`PageEdit.jsx`, logique pure `editing.js`,
+  testée sans navigateur) et aides déterministes (coupes les moins chères,
+  preuves d'un mot-clé `review.js#keywordEvidence`, comparaison `diff.js`).
+  Style par CV (`render/style.js` : couleur ≥ 4,5:1 sur blanc, sections
+  masquées/ordonnées, photo, taille fixe ou auto) DANS le contenu de la version ;
+  la veille ne le choisit jamais (`withDefaultStyles`, défaut `vie_settings.cv_style`).
   Version corrigée à la main = « à vérifier », relue par la veille (`review.js`),
   qui rend un avis et n'écrit rien d'autre. Profil saisi par formulaire
   (`ProfileForm.jsx`) ; `levels.js` miroir de `server/vie/languages.js`, parité testée.

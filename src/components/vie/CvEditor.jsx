@@ -3,20 +3,30 @@ import { api } from '../../api/client';
 import {
   BAD, Badge, Btn, MUTED, Notice, OK, WARN, errText, fmtTs,
 } from './ui';
+import {
+  boxOf, bulletKey, hitGroups, liveIndex, sameStyle, shortLastLine, styleOf, targetOf,
+} from './editing';
+import { PageOverlay, hitLabel } from './PageEdit.jsx';
+import { StylePanel, styleText } from './StylePanel.jsx';
+import { ComparePanel, CutsPanel, KeywordAids } from './Aids.jsx';
 
 // Éditeur d'une version de documents : un champ par EMPLACEMENT du gabarit
 // (accroche, résumé, puces par expérience…), les faits du profil en lecture
 // seule à côté, et l'aperçu de la page telle que le PDF la dessinera.
 //
 // L'aperçu ne recalcule rien : le serveur renvoie le relevé de sa mise en page
-// PDF (positions, polices, tailles) et on le rejoue en SVG. Enregistrer crée
-// une NOUVELLE version, « à vérifier » : la veille la relira à son passage.
+// PDF (positions, polices, tailles) et on le rejoue en SVG. Chaque texte y
+// porte sa SOURCE : un clic dessus le modifie sur place (PageEdit.jsx). Le
+// style (couleur, sections, taille) voyage dans le contenu de chaque CV.
+// Enregistrer crée une NOUVELLE version, « à vérifier » : la veille la relira.
 
 export const DOCS = [
   ['cv.model_a.fr', 'CV A · FR'], ['cv.model_a.en', 'CV A · EN'], ['cv.model_b.fr', 'CV B · FR'], ['cv.model_b.en', 'CV B · EN'],
   ['letter.fr', 'Lettre FR'], ['letter.en', 'Lettre EN'],
 ];
 const DOC_LABEL = Object.fromEntries(DOCS);
+// Le même CV dans l'autre langue (le style peut s'y appliquer aussi).
+const otherLang = (key) => key.replace(/\.(fr|en)$/, (_, l) => (l === 'fr' ? '.en' : '.fr'));
 
 export const CODE_TEXT = {
   placeholder: 'Texte à remplacer (crochets, XXX, TODO…)',
@@ -110,7 +120,9 @@ const FONTS = {
   'Times-Italic': ['"Times New Roman", Times, serif', 400, 'italic'],
 };
 
-export function PagePreview({ layout, label }) {
+// `onPick(key, page, rect)` : rend les textes cliquables (édition sur la page) ;
+// `overlay(page, geom)` : le calque d'édition posé sur la page.
+export function PagePreview({ layout, label, onPick, active, overlay }) {
   const { w, h } = layout.size;
   // Un CV qui ne tient pas : la page s'allonge pour montrer ce qui dépasse,
   // sous un trait rouge à la hauteur du bas de la page.
@@ -118,7 +130,7 @@ export function PagePreview({ layout, label }) {
   return layout.pages.map((pg, i) => {
     const H = over && i === 0 ? Math.max(h, over + 14) : h;
     return (
-      <div className="vie-page" key={i}>
+      <div className="vie-page" key={i} data-editable={onPick ? true : undefined}>
         <svg viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`${label} — page ${i + 1} sur ${layout.pages.length}`}>
           <rect width={w} height={h} fill="#fff" />
           {H > h && <rect y={h} width={w} height={H - h} fill="#FBE3E1" />}
@@ -145,7 +157,25 @@ export function PagePreview({ layout, label }) {
               <text x={w - 8} y={h - 4} textAnchor="end" fontFamily="Helvetica, Arial, sans-serif" fontSize={9} fill={BAD}>bas de la page</text>
             </>
           )}
+          {onPick && hitGroups(pg.boxes).map(([k, list]) => {
+            const pick = () => {
+              const xs = list.map((b) => b.x);
+              const ys = list.map((b) => b.y);
+              const x = Math.min(...xs);
+              const y = Math.min(...ys);
+              const r = Math.max(...list.map((b) => b.x + b.w));
+              const bt = Math.max(...list.map((b) => b.y + b.h));
+              onPick(k, i, { x, y, w: r - x, h: bt - y, s: list.find((b) => b.s)?.s, f: list.find((b) => b.f)?.f });
+            };
+            return (
+              <g key={k} className="vie-hit" data-k={k} data-active={active === k || undefined} role="button" tabIndex={0} aria-label={hitLabel(k)}
+                onClick={pick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } }}>
+                {list.map((b, j) => <rect key={j} x={b.x - 1.5} y={b.y - 1} width={b.w + 3} height={b.h + 2} rx={2} />)}
+              </g>
+            );
+          })}
         </svg>
+        {overlay?.(i, { w, H })}
       </div>
     );
   });
@@ -153,13 +183,26 @@ export function PagePreview({ layout, label }) {
 
 function FitLine({ fit }) {
   if (!fit) return null;
-  if (!fit.fits) return <Notice tone="bad" role="status">Ne tient pas sur une page : environ {fit.overflow_lines} ligne{fit.overflow_lines > 1 ? 's' : ''} de trop à la plus petite taille. Retire une puce ou raccourcis le résumé.</Notice>;
+  const lines = `${fit.overflow_lines} ligne${fit.overflow_lines > 1 ? 's' : ''}`;
+  if (!fit.fits && fit.fixed) return <Notice tone="bad" role="status">Ne tient pas sur une page à la taille fixée ({Math.round(fit.scale * 100)} %) : environ {lines} de trop. Repasse la taille en Auto ou raccourcis.</Notice>;
+  if (!fit.fits) return <Notice tone="bad" role="status">Ne tient pas sur une page : environ {lines} de trop à la plus petite taille. Retire une puce ou raccourcis le résumé.</Notice>;
+  if (fit.fixed) return <p className="vie-small" style={{ margin: 0, color: OK }}>Tient sur une page, taille fixée à {Math.round(fit.scale * 100)} %.</p>;
   return <p className="vie-small" style={{ margin: 0, color: OK }}>Tient sur une page{fit.scale < 1 ? ` (texte resserré à ${Math.round(fit.scale * 100)} %)` : ''}.</p>;
+}
+
+// Une dernière ligne presque vide : la coupe la moins chère.
+function LineHint({ block }) {
+  if (!shortLastLine(block)) return null;
+  return (
+    <span className="vie-small" style={{ color: WARN, textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>
+      {block.lines} lignes, la dernière n&apos;a que {block.last_chars} caractère{block.last_chars > 1 ? 's' : ''} : en retirer {block.last_chars} fait gagner une ligne.
+    </span>
+  );
 }
 
 // ── Champs ──────────────────────────────────────────────────────────────────
 
-function Counted({ label, value, max, onChange, multiline, rows = 3, hint }) {
+function Counted({ label, value, max, onChange, multiline, rows = 3, hint, block }) {
   const n = (value || '').length;
   const Tag = multiline ? 'textarea' : 'input';
   return (
@@ -171,16 +214,18 @@ function Counted({ label, value, max, onChange, multiline, rows = 3, hint }) {
       <Tag className={multiline ? 'vie-textarea' : 'vie-input'} value={value || ''} rows={multiline ? rows : undefined}
         style={multiline ? { minHeight: rows * 22 } : undefined} onChange={(e) => onChange(e.target.value)} />
       {hint && <span className="vie-small vie-muted" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>{hint}</span>}
+      <LineHint block={block} />
     </label>
   );
 }
 
-function Bullets({ list, max, chars, onChange, label = 'Puce' }) {
+// `blockOf(i)` : mesure à l'impression de l'élément i (ou rien).
+function Bullets({ list, max, chars, onChange, label = 'Puce', blockOf }) {
   return (
     <div style={{ display: 'grid', gap: 6 }}>
       {list.map((b, i) => (
         <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 6, alignItems: 'start' }}>
-          <Counted label={`${label} ${i + 1}`} value={b} max={chars} multiline rows={2} onChange={(v) => onChange(list.map((x, j) => (j === i ? v : x)))} />
+          <Counted label={`${label} ${i + 1}`} value={b} max={chars} multiline rows={2} block={blockOf?.(i)} onChange={(v) => onChange(list.map((x, j) => (j === i ? v : x)))} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 18 }}>
             <button type="button" className="vie-mini" aria-label={`Monter la ${label.toLowerCase()} ${i + 1}`} disabled={!i} onClick={() => onChange(move(list, i, -1))}>↑</button>
             <button type="button" className="vie-mini" aria-label={`Descendre la ${label.toLowerCase()} ${i + 1}`} disabled={i === list.length - 1} onClick={() => onChange(move(list, i, 1))}>↓</button>
@@ -203,7 +248,7 @@ const recencyKey = (v, edge) => {
 };
 const byRecency = (a, b) => recencyKey(b?.end, 'end').localeCompare(recencyKey(a?.end, 'end')) || recencyKey(b?.start, 'start').localeCompare(recencyKey(a?.start, 'start'));
 
-function Entries({ title, list, facts, lang, max, perEntry, chars, onChange }) {
+function Entries({ title, kind, list, facts, lang, max, perEntry, chars, onChange, blocks }) {
   const byId = new Map(facts.map((f) => [f.id, f]));
   // Affichées dans l'ordre du CV (plus récente d'abord), quel que soit l'ordre
   // du contenu : c'est le site qui ordonne.
@@ -230,7 +275,9 @@ function Entries({ title, list, facts, lang, max, perEntry, chars, onChange }) {
               <ul className="vie-small vie-muted" style={{ margin: '6px 0 0', paddingLeft: 18 }}>{f.facts.map((t) => <li key={t}>{t}</li>)}</ul>
             </details>
           )}
-          <Bullets list={x.bullets || []} max={perEntry} chars={chars} onChange={(bullets) => onChange(list.map((y, j) => (j === i ? { ...y, bullets } : y)))} />
+          <Bullets list={x.bullets || []} max={perEntry} chars={chars} onChange={(bullets) => onChange(list.map((y, j) => (j === i ? { ...y, bullets } : y)))}
+            blockOf={kind === 'experience' ? (j) => blocks?.get(bulletKey(x.ref, x.bullets, j)) : undefined} />
+          {kind === 'education' && <LineHint block={blocks?.get(`edu:${x.ref}`)} />}
         </div>
       ))}
       {unused.length > 0 && (
@@ -319,32 +366,33 @@ function Interests({ list, profile, lang, max, onChange }) {
   );
 }
 
-function CvFields({ value, onChange, profile, tpl, lang }) {
+function CvFields({ value, onChange, profile, tpl, lang, blocks }) {
   const s = tpl.slots;
   const set = (k) => (v) => onChange({ ...value, [k]: v });
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      <Counted label="Accroche (intitulé visé)" value={value.headline} max={s.headline.max} onChange={set('headline')} hint={s.headline.hint} />
-      {s.subtitle && <Counted label="Sous-titre (technologies)" value={value.subtitle} max={s.subtitle.max} onChange={set('subtitle')} hint={s.subtitle.hint} />}
-      <Counted label="Résumé" value={value.summary} max={s.summary.max} multiline rows={4} onChange={set('summary')} hint={s.summary.hint} />
-      <Entries title="Expériences" list={value.experiences || []} facts={profile.experiences} lang={lang} max={s.experiences.max}
-        perEntry={s.bullets.per_experience} chars={s.bullets.chars} onChange={set('experiences')} />
-      <Entries title="Formation" list={value.education || []} facts={profile.education} lang={lang} max={s.education.max}
-        perEntry={s.bullets.per_education} chars={s.bullets.education_chars} onChange={set('education')} />
+      <Counted label="Accroche (intitulé visé)" value={value.headline} max={s.headline.max} onChange={set('headline')} hint={s.headline.hint} block={blocks?.get('headline')} />
+      {s.subtitle && <Counted label="Sous-titre (technologies)" value={value.subtitle} max={s.subtitle.max} onChange={set('subtitle')} hint={s.subtitle.hint} block={blocks?.get('subtitle')} />}
+      <Counted label="Résumé" value={value.summary} max={s.summary.max} multiline rows={4} onChange={set('summary')} hint={s.summary.hint} block={blocks?.get('summary')} />
+      <Entries title="Expériences" kind="experience" list={value.experiences || []} facts={profile.experiences} lang={lang} max={s.experiences.max}
+        perEntry={s.bullets.per_experience} chars={s.bullets.chars} onChange={set('experiences')} blocks={blocks} />
+      <Entries title="Formation" kind="education" list={value.education || []} facts={profile.education} lang={lang} max={s.education.max}
+        perEntry={s.bullets.per_education} chars={s.bullets.education_chars} onChange={set('education')} blocks={blocks} />
       <Skills list={value.skills || []} profile={profile} lang={lang} slots={s.skills} onChange={set('skills')} />
-      <Interests list={value.interests || []} profile={profile} lang={lang} max={s.interests.max} onChange={set('interests')} />
+      <div id="vie-field-interests"><Interests list={value.interests || []} profile={profile} lang={lang} max={s.interests.max} onChange={set('interests')} /></div>
       <p className="vie-small vie-muted" style={{ margin: 0 }}>Langues, intitulés, employeurs, dates, coordonnées, photo et engagements viennent du profil : ils se corrigent dans Réglages → Profil.</p>
     </div>
   );
 }
 
-function LetterFields({ value, onChange, tpl }) {
+function LetterFields({ value, onChange, tpl, blocks }) {
   const set = (k) => (v) => onChange({ ...value, [k]: v });
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <Counted label="Objet" value={value.subject} max={240} onChange={set('subject')} />
       <Counted label="Formule d'appel" value={value.salutation} max={120} onChange={set('salutation')} />
-      <Bullets label="Paragraphe" list={value.paragraphs || []} max={tpl.paragraphs.max} chars={tpl.paragraphs.chars} onChange={set('paragraphs')} />
+      <Bullets label="Paragraphe" list={value.paragraphs || []} max={tpl.paragraphs.max} chars={tpl.paragraphs.chars} onChange={set('paragraphs')}
+        blockOf={(j) => { const n = liveIndex(value.paragraphs, j); return n < 0 ? undefined : blocks?.get(`para:${n}`); }} />
       <Counted label="Formule de politesse" value={value.closing} max={300} multiline rows={2} onChange={set('closing')} />
     </div>
   );
@@ -361,8 +409,13 @@ export function CvEditor({ offerId, generation, onSaved, onClose }) {
   const [pane, setPane] = useState('edit');
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState(null);
+  // Zone de la page en cours de modification : { key, page, rect, target, n }.
+  const [spot, setSpot] = useState(null);
+  const [both, setBoth] = useState(true);
+  const [savingDefault, setSavingDefault] = useState(false);
   const seq = useRef(0);
   const shown = useRef(false);
+  const opened = useRef(0);
 
   useEffect(() => {
     let live = true;
@@ -398,6 +451,9 @@ export function CvEditor({ offerId, generation, onSaved, onClose }) {
     return () => clearTimeout(t);
   }, [offerId, doc, content]);
 
+  // Changer de document ferme la zone ouverte sur la page.
+  useEffect(() => { setSpot(null); }, [doc]);
+
   const save = useCallback(async () => {
     setSaving(true);
     setResult(null);
@@ -412,6 +468,15 @@ export function CvEditor({ offerId, generation, onSaved, onClose }) {
     }
   }, [offerId, generation.id, content, onSaved]);
 
+  // Modifie le document ouvert (fonction de l'ancienne valeur).
+  const setValue = useCallback((fn) => setContent((c) => setDoc(c, doc, fn(getDoc(c, doc) || {}))), [doc]);
+
+  const closeSpot = useCallback((refocus) => {
+    // Au clavier, le focus revient sur la zone de la page.
+    if (refocus && spot) requestAnimationFrame(() => document.querySelector(`.vie-page [data-k="${CSS.escape(spot.key)}"]`)?.focus({ preventScroll: true }));
+    setSpot(null);
+  }, [spot]);
+
   if (!state || !content) return result ? <Notice tone={result.tone}>{result.text}</Notice> : <p className="vie-muted">Chargement de l&apos;éditeur…</p>;
   if (!state.profile) return <Notice tone="warn">Valide d&apos;abord une version du profil (Réglages → Profil) : les documents sont rendus avec lui.</Notice>;
 
@@ -419,6 +484,60 @@ export function CvEditor({ offerId, generation, onSaved, onClose }) {
   const value = getDoc(content, doc) || {};
   const tpl = kind === 'cv' ? state.templates.cv[variant] : state.templates.letter;
   const profileChanged = state.profile.version !== state.generation.profile_version;
+  const desc = kind === 'cv' ? tpl.style : null;
+  const style = desc ? styleOf(value.style, desc) : null;
+  const defaultStyle = desc ? styleOf(state.default_style?.[variant], desc) : null;
+  const layout = preview?.doc === doc ? preview.layout : null;
+  const blocks = layout?.blocks ? new Map(layout.blocks.map((b) => [b.k, b])) : null;
+
+  // Le style s'écrit dans ce CV, et dans le même CV de l'autre langue si demandé.
+  const setStyle = (next) => setContent((c) => {
+    let out = setDoc(c, doc, { ...(getDoc(c, doc) || {}), style: next });
+    if (both) out = setDoc(out, otherLang(doc), { ...(getDoc(out, otherLang(doc)) || {}), style: next });
+    return out;
+  });
+  const makeDefault = async () => {
+    setSavingDefault(true);
+    try {
+      const s = await api.vie.saveSettings({ cv_style: { [variant]: style } });
+      setState((st) => ({ ...st, default_style: s.settings?.cv_style || { ...st.default_style, [variant]: style } }));
+      setResult({ tone: 'ok', text: `Style par défaut du CV ${variant === 'model_b' ? 'B' : 'A'} enregistré : les prochaines versions de la veille le reçoivent.` });
+    } catch (e) {
+      setResult({ tone: 'bad', text: errText(e) });
+    } finally {
+      setSavingDefault(false);
+    }
+  };
+
+  // Clic sur un texte de l'aperçu : la zone est retenue (si elle disparaît de
+  // la mise en page suivante, le calque reste là où on a cliqué).
+  const pick = (key, page = 0, rect = null) => {
+    const target = targetOf(key, value);
+    if (!target) return;
+    setSpot({ key, page, rect: rect || boxOf(layout?.pages[page]?.boxes, key), target, n: (opened.current += 1) });
+    setPane('preview');
+  };
+  // Depuis la liste des coupes : la zone est cherchée dans la page.
+  const pickKey = (key) => {
+    const pg = layout?.pages.findIndex((p) => p.boxes.some((b) => b.k === key)) ?? -1;
+    if (pg < 0) return;
+    pick(key, pg, null);
+    requestAnimationFrame(() => document.querySelector(`.vie-page [data-k="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  };
+
+  const ctx = {
+    value, setValue, kind, lang, tpl, profile: state.profile, blocks, style, desc, setStyle, both,
+    close: () => closeSpot(false),
+    renderInterests: () => (
+      <Interests list={value.interests || []} profile={state.profile} lang={lang} max={tpl.slots.interests.max}
+        onChange={(list) => setValue((v) => ({ ...v, interests: list }))} />
+    ),
+  };
+  const overlay = (page, geom) => {
+    if (!spot || spot.page !== page || !layout) return null;
+    const boxes = layout.pages[page]?.boxes || [];
+    return <PageOverlay spot={spot} boxes={boxes} geom={geom} ctx={ctx} onClose={closeSpot} />;
+  };
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
@@ -428,19 +547,36 @@ export function CvEditor({ offerId, generation, onSaved, onClose }) {
       {profileChanged && <Notice tone="info">Cette version a été rendue avec le profil v{state.generation.profile_version} ; l&apos;aperçu et la nouvelle version utilisent le profil v{state.profile.version} (le validé actuel).</Notice>}
       <div className="vie-pane-tabs" role="group" aria-label="Affichage">
         <button type="button" className="vie-tab" aria-pressed={pane === 'edit'} onClick={() => setPane('edit')}>Modifier</button>
-        <button type="button" className="vie-tab" aria-pressed={pane === 'preview'} onClick={() => setPane('preview')}>Aperçu{preview?.layout && !preview.layout.fit.fits ? ' ⚠' : ''}</button>
+        <button type="button" className="vie-tab" aria-pressed={pane === 'preview'} onClick={() => setPane('preview')}>Aperçu{layout && !layout.fit.fits ? ' ⚠' : ''}</button>
       </div>
       <div className="vie-editor">
         <div data-pane="edit" style={{ display: pane === 'edit' ? 'block' : 'none' }}>
-          {kind === 'cv'
-            ? <CvFields value={value} profile={state.profile} tpl={tpl} lang={lang} onChange={(v) => setContent((c) => setDoc(c, doc, v))} />
-            : <LetterFields value={value} tpl={tpl} onChange={(v) => setContent((c) => setDoc(c, doc, v))} />}
+          <div style={{ display: 'grid', gap: 14 }}>
+            {kind === 'cv' && (
+              <StylePanel style={style} desc={desc} variant={variant} lang={lang} both={both} onBoth={setBoth} onChange={setStyle}
+                defaultStyle={defaultStyle} isDefault={sameStyle(style, defaultStyle)} onMakeDefault={makeDefault} savingDefault={savingDefault}
+                hasPhoto={state.profile.has_photo} fit={layout?.fit} />
+            )}
+            {kind === 'cv'
+              ? <CvFields value={value} profile={state.profile} tpl={tpl} lang={lang} blocks={blocks} onChange={(v) => setContent((c) => setDoc(c, doc, v))} />
+              : <LetterFields value={value} tpl={tpl} blocks={blocks} onChange={(v) => setContent((c) => setDoc(c, doc, v))} />}
+            <details className="vie-card">
+              <summary className="vie-style-sum">Comparer avec une autre version</summary>
+              <ComparePanel versions={state.versions} currentId={state.generation.id} kind={kind} docKey={doc} value={value} getDoc={getDoc}
+                profile={state.profile} lang={lang} styleText={(st) => styleText(styleOf(st, desc || {}))}
+                onTake={(next) => setContent((c) => setDoc(c, doc, next))} />
+            </details>
+          </div>
         </div>
         <div data-pane="preview" className="vie-editor-preview" style={{ display: pane === 'preview' ? 'block' : 'none' }}>
           <div style={{ display: 'grid', gap: 8 }}>
-            {preview?.layout && <FitLine fit={preview.layout.fit} />}
+            {layout && <FitLine fit={layout.fit} />}
             {previewErr && <Notice tone="bad">{previewErr}</Notice>}
-            {preview?.doc === doc && preview.layout ? <PagePreview layout={preview.layout} label={DOC_LABEL[doc]} /> : <p className="vie-muted vie-small">Aperçu en cours…</p>}
+            {layout && <CutsPanel layout={layout} profile={state.profile} lang={lang} onPick={pickKey} />}
+            {layout && <p className="vie-small vie-muted" style={{ margin: 0 }}>Clique un texte de la page pour le modifier sur place ; un titre de section pour le déplacer ou le masquer.</p>}
+            {layout
+              ? <PagePreview layout={layout} label={DOC_LABEL[doc]} onPick={pick} active={spot?.key} overlay={overlay} />
+              : <p className="vie-muted vie-small">Aperçu en cours…</p>}
             {preview?.doc === doc && (
               <>
                 <Messages errors={preview.errors} warnings={preview.warnings} />
@@ -449,9 +585,9 @@ export function CvEditor({ offerId, generation, onSaved, onClose }) {
                   <p className="vie-small" style={{ margin: 0 }}>
                     Mots-clés de l&apos;annonce présents : {preview.coverage.found.length}/{preview.coverage.total}
                     {preview.coverage.source === 'derived' && <span className="vie-muted"> (tirés des compétences demandées)</span>}
-                    {preview.coverage.missing.length > 0 && <span className="vie-muted"> — absents du texte : {preview.coverage.missing.join(', ')}</span>}
                   </p>
                 )}
+                {preview.coverage && <KeywordAids coverage={preview.coverage} profile={state.profile} lang={lang} value={value} setValue={setValue} />}
               </>
             )}
           </div>

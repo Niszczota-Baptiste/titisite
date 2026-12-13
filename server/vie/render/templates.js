@@ -11,6 +11,8 @@
 // rendu PDF mesure le document, resserre la mise en page si besoin, et refuse
 // (`too_long`) ce qui ne tient pas, avec le nombre de lignes en trop.
 
+import { describeStyle } from './style.js';
+
 const CV_SLOTS = {
   headline: { max: 90, hint: 'Intitulé visé, une ligne, dans la langue du document.' },
   summary: { max: 420, hint: '2 à 3 phrases, sans chiffre absent du profil.' },
@@ -50,11 +52,12 @@ export const LETTER_TEMPLATE = { id: 'L', version: 2, label: 'Lettre standard', 
 
 // Ce que la veille lit dans son contexte : les emplacements, leurs bornes et
 // ce qui est rempli par le site.
-export function describeTemplates() {
+// `withStyle` : réglages de style (éditeur seulement — la veille n'y touche pas).
+export function describeTemplates({ withStyle = false } = {}) {
   return {
     schema: 'vie-cv-templates/1',
     filled_by_site: ['identité', 'photo', 'coordonnées', 'permis', 'nationalité et date de naissance (B, si demandé)', 'intitulés', 'employeurs', 'lieux', 'dates', 'diplômes', 'langues (niveau traduit + certification)', 'engagements associatifs (A)', 'ordre antichronologique'],
-    cv: Object.fromEntries(Object.entries(CV_TEMPLATES).map(([k, t]) => [k, { id: t.id, version: t.version, label: t.label, pages: t.pages, slots: t.slots }])),
+    cv: Object.fromEntries(Object.entries(CV_TEMPLATES).map(([k, t]) => [k, { id: t.id, version: t.version, label: t.label, pages: t.pages, slots: t.slots, ...(withStyle ? { style: describeStyle(k) } : {}) }])),
     letter: LETTER_TEMPLATE,
   };
 }

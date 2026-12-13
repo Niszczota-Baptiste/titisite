@@ -12,6 +12,7 @@
 // expériences et formations sont triées ici, plus récente d'abord.
 
 import { languageLine, languageSentence } from '../languages.js';
+import { normalizeStyle } from './style.js';
 import { CV_TEMPLATES, LETTER_TEMPLATE } from './templates.js';
 
 export const GABARITS = {
@@ -186,6 +187,11 @@ export function untranslatedProfile(profile) {
 export function buildCvModel({ profile, content, lang, variant }) {
   const lab = labels(lang);
   const isB = variant === 'model_b';
+  // Style de la version (couleur, ordre, sections masquées, photo, taille). Une
+  // section masquée n'est pas dans le modèle : ni imprimée, ni comptée dans les
+  // mots-clés présents.
+  const style = normalizeStyle(content.style, variant);
+  const shown = (key) => !style.hidden.includes(key);
   const id = profile.identity || {};
   const c = profile.contact || {};
   const exps = new Map((profile.experiences || []).map((e) => [e.id, e]));
@@ -233,14 +239,19 @@ export function buildCvModel({ profile, content, lang, variant }) {
     kind: 'cv', variant, lang,
     name: fullName(profile), first_name: first, last_name: last,
     headline, subtitle: isB ? '' : content.subtitle || '',
-    photo: id.photo_id && id.show_photo !== false ? { id: id.photo_id } : null,
+    photo: id.photo_id && id.show_photo !== false && style.photo ? { id: id.photo_id } : null,
     address, email: c.email || '', phone: c.phone || '', links, license: inLang(c, 'license', lang), personal,
     contact: contactLines(profile),
     summary: content.summary || '',
     labels: lab,
-    experience, education, skills, languages,
-    languageSentence: languageSentence(ordered.map((x) => x.l), lang),
-    interests, engagements: isB ? [] : engagements,
+    style,
+    experience,
+    education: shown('education') ? education : [],
+    skills: shown('skills') ? skills : [],
+    languages: shown('languages') ? languages : [],
+    languageSentence: shown('languages') ? languageSentence(ordered.map((x) => x.l), lang) : '',
+    interests: shown('interests') ? interests : [],
+    engagements: isB || !shown('engagements') ? [] : engagements,
     verify: verify.filter(Boolean),
   };
 }

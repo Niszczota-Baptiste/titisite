@@ -296,7 +296,33 @@ intitulés, employeurs, lieux, dates, **langues** et engagements associatifs
   police, couleur, filets) et l'interface le rejoue en SVG
   (`layoutPreview`) — il n'y a pas de second calcul de mise en page côté
   navigateur. Ce qui déborde reste visible sous une ligne « bas de la
-  page ».
+  page ». Chaque texte dessiné porte sa **source** (`boxes` : `headline`,
+  `summary`, `exp:<ref>:<j>` pour la puce j, `edu:<ref>`, `skills:<i>`,
+  `interest:<i>`, `para:<i>`, `section:<clé>`, `exphead:<ref>`,
+  `profile:contact`…, avec sa zone, sa taille et sa police), et les textes
+  modifiables sont **mesurés** (`blocks` : nombre de lignes, caractères et
+  remplissage de la dernière). Piège : j compte les puces NON VIDES — le
+  serveur retire les vides avant de dessiner.
+
+### Style
+
+Le style d'un CV (`render/style.js`) voyage **dans le contenu** de chaque CV
+(`cv.model_a.fr.style`), donc dans la version : une version enregistrée se
+rend toujours à l'identique. Sans style (versions plus anciennes), c'est
+celui de mes modèles d'origine.
+
+| Réglage | Valeurs | Effet |
+|---|---|---|
+| `accent` | `#RRGGBB`, contraste avec le blanc ≥ 4,5:1 | A : bande, titres, texte ; B : nom, titres, filets. Trop clair → `low_contrast` (refus) |
+| `photo` | oui / non | imprimer la photo du profil |
+| `size` | `auto` ou 1 / 0,96 / 0,92 / 0,88 / 0,85 | fixe : imprimée telle quelle, et refusée (`too_long`) si elle déborde |
+| `order` | clés de sections | A : ordre dans chaque colonne ; B : ordre des sections |
+| `hidden` | A : compétences, formation, langues, intérêts, engagements ; B : formation, langues, compétences, intérêts | ni imprimées, ni dans le Word, ni comptées pour les mots-clés |
+
+La veille **ne choisit jamais le style** : celui qu'elle enverrait est
+remplacé par mon style par défaut (`vie_settings.cv_style`,
+`generation.js#withDefaultStyles`). Le Word suit la même couleur et le même
+ordre.
 
 ## Corriger à la main et faire vérifier
 
@@ -327,6 +353,54 @@ Aperçu » sur téléphone), recalculé ~0,6 s après la frappe
   dans « JavaScript ».
 - **Redemander une vérification** (`POST /api/vie/generations/:id/review-request`)
   relance la relecture d'une version déjà relue.
+
+### Modifier sur la page
+
+Un clic sur un texte de l'aperçu pose un champ **exactement sur sa zone**
+(même position et largeur, police à l'échelle, 12 px au moins) ; le serveur
+redessine la page 600 ms après la frappe. Entrée (Ctrl+Entrée pour le
+résumé et la formation) ou Échap ferme ; au clavier, chaque zone est un
+bouton et le focus y revient. Les sources deviennent :
+
+| Clic sur | Ouvre |
+|---|---|
+| accroche, sous-titre, résumé, puce, paragraphe, objet… | le champ sur place |
+| formation | ses puces, une par ligne (le diplôme vient du profil) |
+| ligne de compétences | la liste du groupe, séparée par des virgules |
+| intérêt (A) / ligne « Intérêts » (B) | le choix dans le profil |
+| titre de section | Monter / Descendre dans sa colonne, Masquer |
+| en-tête d'expérience | « vient du profil », Retirer de ce CV |
+| nom, coordonnées, langues, photo | « vient du profil » (photo : l'imprimer ou non) |
+
+La correspondance source → endroit du contenu est pure et testée
+(`src/components/vie/editing.js#targetOf`, mêmes règles que
+`normalizeCv`) ; le calque est `PageEdit.jsx`.
+
+### Style dans l'éditeur
+
+Panneau « Style du CV » au-dessus des champs : couleurs proposées (toutes
+lisibles) ou couleur libre avec son contraste en direct, photo, taille,
+ordre et sections affichées. Par défaut, le réglage s'applique aussi au même
+CV dans l'autre langue. **Utiliser comme style par défaut**
+(`PUT /api/vie/settings { cv_style: { model_a: … } }`) : les prochaines
+versions de la veille le reçoivent.
+
+### Aides à la retouche
+
+Déterministes : le site n'appelle aucun modèle.
+
+- **Lignes** : sous un champ, quand la dernière ligne imprimée est presque
+  vide (« 2 lignes, la dernière n'a que 12 caractères : en retirer 12 fait
+  gagner une ligne ») ; et quand le CV déborde ou est resserré, la liste des
+  **coupes les moins chères** (`editing.js#cheapestCuts`), chacune ouvrable
+  sur la page.
+- **Mot-clé absent** : où le profil le prouve (`review.js#keywordEvidence` :
+  faits d'expérience ou de formation, compétences, certifications), avec
+  « Ajouter comme puce » / « Ajouter aux compétences ». Absent du profil :
+  « ne l'ajoute pas si tu ne l'as pas fait ».
+- **Comparer avec une autre version** de la même offre : emplacement par
+  emplacement, différence mot à mot (`diff.js`), et « Reprendre le texte de
+  la vN » pour un emplacement ou tout le document.
 
 ## Profil : le formulaire
 
@@ -498,7 +572,7 @@ convertisseur, appareils) survivent à la restauration ; un appareil associé
 ## Tests et limites
 
 ```bash
-node --test test/vie.test.js test/vie-logic.test.js test/vie-cv.test.js
+node --test test/vie.test.js test/vie-logic.test.js test/vie-cv.test.js test/vie-editing.test.js
 ```
 
 `test/vie.test.js` démarre un vrai serveur (accès, import, notification,
@@ -515,7 +589,15 @@ Limites connues :
 - Le rendu DOCX/PDF suit une mise en page fixe par modèle ; mes originaux
   déposés servent de référence à la veille, pas de gabarit au moteur.
 - `test/vie-cv.test.js` : langues, tri, libellés anglais, mesure d'une page,
-  aperçu, échelle du Word, modes de validation, relecture.
+  aperçu (sources, mesures des lignes), échelle du Word, style (couleur,
+  sections masquées, ordre, taille fixée, rendu par défaut identique),
+  preuves d'un mot-clé, modes de validation, relecture.
+- `test/vie-editing.test.js` : la logique du navigateur sans navigateur —
+  source de l'aperçu → endroit du contenu (mêmes règles que `normalizeCv`),
+  coupes les moins chères, style (parité avec le serveur), ajout d'une
+  preuve, différence mot à mot et reprise d'un emplacement.
+- L'édition sur la page elle-même (calque, focus, menus) n'est vérifiée que
+  par un parcours Playwright lancé à la main, pas en intégration continue.
 - La relecture d'une version corrigée attend le passage suivant de la veille :
   rien n'est instantané.
 - Le score dépend des `match` fournis par la veille : le site les borne et les

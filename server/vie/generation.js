@@ -6,7 +6,9 @@ import { DOCS_DIR, listTemplates, validatedProfile } from './profile.js';
 import { docxText, renderDocx } from './render/docx.js';
 import { GABARITS, buildCvModel, buildLetterModel, modelText, profileGroup, profileInterest, untranslatedProfile } from './render/model.js';
 import { fitPage, pdfPageCount, pdfText, renderPdf } from './render/pdf.js';
+import { normalizeStyle, styleIssues } from './render/style.js';
 import { CV_TEMPLATES, LETTER_TEMPLATE } from './render/templates.js';
+import { getSettings } from './settings.js';
 import { readZip } from './render/zip.js';
 import { offerPath } from './urls.js';
 import { VieError, cleanList, cleanStr, nowSec, parseJson, sha256, unsupportedChars, uuid } from './util.js';
@@ -43,8 +45,9 @@ function cleanItem(x) {
   return { ref: null, label: null };
 }
 
-export function normalizeCv(c) {
+export function normalizeCv(c, variant = 'model_a') {
   return {
+    style: normalizeStyle(c?.style, variant),
     headline: cleanStr(c?.headline, 140) || '',
     subtitle: cleanStr(c?.subtitle, 140) || '',
     summary: cleanStr(c?.summary, 900, { multiline: true }) || '',
@@ -100,7 +103,7 @@ export function validateGeneration({ profile, offer, body, mode = 'runner', meas
     for (const lang of ['fr', 'en']) {
       const raw = body?.cv?.[v]?.[lang]; // eslint-disable-line security/detect-object-injection
       if (!raw) { err('missing_content', `cv.${v}.${lang}`); continue; }
-      cv[v][lang] = normalizeCv(raw); // eslint-disable-line security/detect-object-injection
+      cv[v][lang] = normalizeCv(raw, v); // eslint-disable-line security/detect-object-injection
     }
   }
   for (const lang of ['fr', 'en']) {
@@ -145,6 +148,7 @@ export function validateGeneration({ profile, offer, body, mode = 'runner', meas
         }
       }
       for (const it of c.interests) if (!profileInterests.has(fold(it.ref))) err('unknown_interest', w, it.ref);
+      for (const issue of styleIssues(c.style)) err(issue.code, `${w}.style`, issue.detail);
       checkSlots(err, w, c, CV_TEMPLATES[v], lang); // eslint-disable-line security/detect-object-injection -- clés fixes
       if (lang === 'en') checkEnglish(err, w, p, c);
     }
@@ -254,8 +258,24 @@ export function modelsFor({ profile, offer, content, dateIso, only = null }) {
   return out;
 }
 
+// Le style est à moi : celui d'une version de la veille est TOUJOURS le
+// style par défaut de mes réglages, quoi qu'elle envoie.
+export function withDefaultStyles(body, defaults = {}) {
+  if (!body?.cv || typeof body.cv !== 'object') return body;
+  const cv = {};
+  for (const v of ['model_a', 'model_b']) {
+    const pair = body.cv[v]; // eslint-disable-line security/detect-object-injection -- clés fixes
+    if (!pair || typeof pair !== 'object') continue;
+    cv[v] = {}; // eslint-disable-line security/detect-object-injection
+    for (const lang of ['fr', 'en']) {
+      if (pair[lang]) cv[v][lang] = { ...pair[lang], style: normalizeStyle(defaults[v], v) }; // eslint-disable-line security/detect-object-injection
+    }
+  }
+  return { ...body, cv };
+}
+
 export function createGeneration(ownerId, offerRow, body) {
-  return insertGeneration(ownerId, offerRow, body, { source: 'runner' });
+  return insertGeneration(ownerId, offerRow, withDefaultStyles(body, getSettings(ownerId).cv_style), { source: 'runner' });
 }
 
 // Version corrigée à la main : le contenu complet (4 CV + 2 lettres), repris

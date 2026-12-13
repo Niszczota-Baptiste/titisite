@@ -434,6 +434,68 @@ describe('profil, import, notification', () => {
     assert.equal((await owner.post(`/api/vie/generations/${g1.id}/review-request`, W)).json.review_state, 'requested');
   });
 
+  test('style : choisi par moi, imposé aux versions de la veille ; aperçu cliquable et mesuré', async () => {
+    // Couleur trop claire : refusée, en le disant.
+    const pale = await owner.put('/api/vie/settings', { body: { cv_style: { model_a: { accent: '#9EA7FF' } } }, ...W });
+    assert.equal(pale.status, 422);
+    assert.equal(pale.json.error, 'low_contrast');
+    const set = await owner.put('/api/vie/settings', { body: { cv_style: { model_a: { accent: '#0f5e63', hidden: ['engagements', 'experience'], size: 0.96 } } }, ...W });
+    assert.equal(set.status, 200, set.text);
+    assert.equal(set.json.settings.cv_style.model_a.accent, '#0F5E63');
+    assert.deepEqual(set.json.settings.cv_style.model_a.hidden, ['engagements'], 'les expériences ne se masquent pas');
+    assert.equal(set.json.settings.cv_style.model_b.accent, '#202124', 'l\'autre gabarit garde son style');
+
+    // La veille ne choisit pas le style : le sien est remplacé par mon défaut.
+    const gen = fx('generation');
+    gen.profile_version = (await anon.get('/api/vie/runner/context', svc(runnerToken))).json.profile.version;
+    gen.cv.model_a.fr.style = { accent: '#000000', hidden: ['skills'] };
+    const created = await runnerCall('post', `/offers/${offerId}/generations`, gen);
+    assert.equal(created.status, 201, created.text);
+    const ed = await owner.get(`/api/vie/generations/${created.json.generation_id || created.json.id}/editor`);
+    assert.equal(ed.status, 200, ed.text);
+    assert.equal(ed.json.content.cv.model_a.fr.style.accent, '#0F5E63');
+    assert.deepEqual(ed.json.content.cv.model_a.fr.style.hidden, ['engagements']);
+    assert.equal(ed.json.content.cv.model_b.fr.style.accent, '#202124');
+    assert.equal(ed.json.default_style.model_a.size, 0.96);
+    assert.ok(ed.json.templates.cv.model_a.style.presets.length >= 4);
+    assert.ok(ed.json.versions.length >= 3 && ed.json.versions.every((v) => v.id && v.version && v.source));
+    assert.equal(typeof ed.json.profile.has_photo, 'boolean', 'seulement l\'existence d\'une photo, pas son identifiant');
+    const ctx = await anon.get('/api/vie/runner/context', svc(runnerToken));
+    assert.ok(!JSON.stringify(ctx.json.cv_templates).includes('presets'), 'la veille ne voit pas les réglages de style');
+
+    // Aperçu : zones cliquables par source, mesure des lignes, section masquée absente.
+    const content = structuredClone(ed.json.content);
+    content.cv.model_a.fr.style = { ...content.cv.model_a.fr.style, hidden: ['skills'], size: 'auto' };
+    const pv = await owner.post(`/api/vie/offers/${offerId}/preview`, { body: { doc: 'cv.model_a.fr', content }, ...W });
+    assert.equal(pv.status, 200, pv.text);
+    const keys = new Set(pv.json.layout.pages[0].boxes.map((b) => b.k));
+    for (const k of ['headline', 'exp:exp-1:0', 'section:experience', 'exphead:exp-1', 'profile:contact']) assert.ok(keys.has(k), k);
+    assert.ok(!keys.has('section:skills') && ![...keys].some((k) => k.startsWith('skills:')));
+    assert.ok(pv.json.layout.pages[0].boxes.find((b) => b.k === 'headline').s > 9);
+    assert.ok(pv.json.layout.blocks.every((b) => b.lines >= 1 && b.fill >= 0 && b.fill <= 1));
+    assert.deepEqual(pv.json.layout.pages[0].rects.map((r) => r.c), ['#0F5E63']);
+    assert.ok(Array.isArray(pv.json.coverage.evidence));
+    // Taille fixée trop grande pour le contenu : refus à l'enregistrement.
+    const fixed = structuredClone(content);
+    const filler = 'Conception et suivi d\'une application React et Node.js utilisée par 40 agences, avec documentation bilingue';
+    fixed.cv.model_a.fr.style.size = 1;
+    fixed.cv.model_a.fr.experiences = fixed.cv.model_a.fr.experiences.map((e) => ({ ...e, bullets: Array(8).fill(filler) }));
+    fixed.cv.model_a.fr.education = fixed.cv.model_a.fr.education.map((e) => ({ ...e, bullets: Array(4).fill(filler) }));
+    fixed.cv.model_a.fr.summary = `${filler}. ${filler}. ${filler}. ${filler}.`;
+    const pf = await owner.post(`/api/vie/offers/${offerId}/preview`, { body: { doc: 'cv.model_a.fr', content: fixed }, ...W });
+    assert.equal(pf.json.layout.fit.fixed, true);
+    assert.equal(pf.json.layout.fit.fits, false);
+    const refused = await owner.post(`/api/vie/offers/${offerId}/generations`, { body: { base_generation_id: ed.json.generation.id, content: fixed }, ...W });
+    assert.equal(refused.status, 422);
+    assert.ok(refused.json.errors.some((e) => e.code === 'too_long' && e.where === 'cv.model_a.fr'), refused.text);
+    // Un style trop clair glissé dans une version : refusé.
+    const pale2 = structuredClone(content);
+    pale2.cv.model_b.en.style = { accent: '#FFE600' };
+    const r2 = await owner.post(`/api/vie/offers/${offerId}/generations`, { body: { base_generation_id: ed.json.generation.id, content: pale2 }, ...W });
+    assert.equal(r2.status, 422);
+    assert.ok(r2.json.errors.some((e) => e.code === 'low_contrast' && e.where === 'cv.model_b.en.style'), r2.text);
+  });
+
   test('« Candidature envoyée » : seule l\'action explicite, la veille ne peut pas le faire, version contrôlée', async () => {
     const d = await owner.get(`/api/vie/offers/${offerId}`);
     const v = d.json.offer.tracking.version;

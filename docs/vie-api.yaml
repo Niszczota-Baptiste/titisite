@@ -251,6 +251,12 @@ components:
     Cv:
       type: object
       properties:
+        style:
+          type: object
+          description: |
+            Ignoré s'il vient de la veille : le style (couleur, sections, photo,
+            taille) est choisi par le propriétaire, et le site le remplace par
+            le style par défaut de ses réglages. Ne pas l'envoyer.
         headline: { type: string, description: 'Modèle A : imprimé en capitales, court (≤ 45 car. conseillés).' }
         subtitle: { type: string, maxLength: 70, description: 'Modèle A seulement : une ligne de 2 à 4 technologies de l''offre présentes dans le profil. Ignoré sur B.' }
         summary: { type: string, description: 'Facultatif sur A (le modèle d''origine n''en a pas).' }

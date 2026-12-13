@@ -77,6 +77,31 @@ export function keywordCoverage(offer, model) {
   return { found, missing, total: list.length, source };
 }
 
+// Où le PROFIL prouve un mot-clé absent du CV : un fait d'expérience ou de
+// formation, une compétence d'un groupe, une certification. Rien trouvé =
+// absent du profil : l'éditeur dit de ne pas l'ajouter (ce serait l'inventer).
+export function keywordEvidence(profile, keywords) {
+  const p = profile || {};
+  const has = (text, k) => fold(text).includes(fold(k));
+  return keywords.map((keyword) => {
+    const proofs = [];
+    for (const e of p.experiences || []) {
+      (e.facts || []).forEach((t, i) => { if (has(t, keyword)) proofs.push({ kind: 'experience', ref: e.id, org: e.employer || '', index: i, text: t }); });
+    }
+    for (const e of p.education || []) {
+      (e.facts || []).forEach((t, i) => { if (has(t, keyword)) proofs.push({ kind: 'education', ref: e.id, org: e.school || '', index: i, text: t }); });
+    }
+    for (const g of p.skills || []) {
+      for (const item of g.items || []) if (has(item, keyword)) proofs.push({ kind: 'skill', group: g.group, group_en: g.group_en || null, text: item });
+    }
+    for (const c of p.certifications || []) {
+      const t = [c.name, c.score].filter(Boolean).join(' ');
+      if (has(t, keyword)) proofs.push({ kind: 'certification', text: t });
+    }
+    return { keyword, in_profile: proofs.length > 0, proofs: proofs.slice(0, 4) };
+  });
+}
+
 // ── Relecture par la veille ────────────────────────────────────────────────
 
 const VERDICTS = ['ok', 'adjust', 'mismatch'];

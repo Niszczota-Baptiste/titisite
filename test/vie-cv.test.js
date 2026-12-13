@@ -24,7 +24,8 @@ const { renderDocx } = await import('../server/vie/render/docx.js');
 const { readZip } = await import('../server/vie/render/zip.js');
 const { validateGeneration } = await import('../server/vie/generation.js');
 const { languageAssessment } = await import('../server/vie/score.js');
-const { keywordCoverage, normalizeReview, offerKeywords } = await import('../server/vie/review.js');
+const { keywordCoverage, keywordEvidence, normalizeReview, offerKeywords } = await import('../server/vie/review.js');
+const { defaultStyle } = await import('../server/vie/render/style.js');
 
 const fx = (n) => JSON.parse(fs.readFileSync(new URL(`./fixtures/vie/${n}.json`, import.meta.url), 'utf8'));
 const profile = () => normalizeProfile(fx('profile'));
@@ -291,6 +292,110 @@ describe('gabarits de mes deux modèles', () => {
     // Masquée : plus imprimée, sans avoir à la supprimer.
     const hidden = normalizeProfile({ ...fx('profile'), identity: { ...fx('profile').identity, photo_id: ph.photo_id, show_photo: false } });
     assert.equal(buildCvModel({ profile: hidden, content: fx('generation').cv.model_a.fr, lang: 'fr', variant: 'model_a' }).photo, null);
+  });
+});
+
+describe('style des CV : couleur, sections, taille', () => {
+  const p = profile();
+  const g = fx('generation');
+  const model = (variant, style, lang = 'fr') => buildCvModel({ profile: p, content: { ...g.cv[variant][lang], style }, lang, variant });
+  const keysOf = (l) => l.pages[0].boxes.map((b) => b.k);
+  const yOf = (l, k) => l.pages[0].boxes.find((b) => b.k === k)?.y;
+
+  test('sans style, ou avec le style par défaut : le rendu de mes modèles, à l\'identique', () => {
+    for (const [variant, gab] of [['model_a', 'A'], ['model_b', 'B']]) {
+      const a = layoutPreview(model(variant, undefined), gab);
+      const b = layoutPreview(model(variant, defaultStyle(variant)), gab);
+      assert.deepEqual(a.pages, b.pages, variant);
+    }
+  });
+
+  test('couleur : bande et titres (A), nom et titres (B), dans l\'aperçu et dans le Word', () => {
+    const a = layoutPreview(model('model_a', { accent: '#0F5E63' }), 'A');
+    assert.deepEqual(a.pages[0].rects.map((r) => r.c), ['#0F5E63']);
+    assert.ok(a.pages[0].rules.some((r) => r.c === '#0F5E63'));
+    assert.ok(a.pages[0].rules.every((r) => ['#0F5E63', '#FFFFFF'].includes(r.c)), 'filets à la couleur, liens soulignés en blanc dans la bande');
+    const b = layoutPreview(model('model_b', { accent: '#8A1C3B' }), 'B');
+    assert.ok(b.pages[0].items.some((i) => i.t === 'EXEMPLE CAMILLE' && i.c === '#8A1C3B'));
+    const xml = readZip(renderDocx(model('model_a', { accent: '#0F5E63' }), { title: 't', gabarit: 'A' })).read('word/document.xml').toString();
+    assert.match(xml, /w:fill="0F5E63"/);
+    assert.doesNotMatch(xml, /3F3CEB/);
+  });
+
+  test('sections masquées : ni imprimées, ni dans le Word, ni comptées pour les mots-clés', async () => {
+    const m = model('model_a', { hidden: ['skills', 'interests'] });
+    assert.deepEqual(m.skills, []);
+    const l = layoutPreview(m, 'A');
+    assert.ok(!keysOf(l).includes('section:skills') && !keysOf(l).includes('section:interests'));
+    const text = pdfText(await renderPdf(m, { title: 't', gabarit: 'A' })).replace(/\s+/g, ' ');
+    assert.ok(!text.includes('Compétences principales') && !text.includes('Photographie'), text);
+    assert.ok(text.includes('Expériences professionnelles'));
+    const docx = readZip(renderDocx(m, { title: 't', gabarit: 'A' })).read('word/document.xml').toString();
+    assert.ok(!docx.includes('Compétences principales'));
+    const cov = keywordCoverage({ mission: { keywords: ['TypeScript'] } }, m);
+    assert.deepEqual(cov.missing, ['TypeScript'], 'une compétence masquée ne compte pas comme présente');
+    // Modèle B : la phrase des langues disparaît, les compétences restent.
+    const b = model('model_b', { hidden: ['languages'] });
+    assert.equal(b.languageSentence, '');
+    assert.ok(b.skills.length > 0);
+  });
+
+  test('ordre : chaque colonne dans l\'ordre choisi (aperçu et Word)', () => {
+    const a = layoutPreview(model('model_a', { order: ['education', 'experience', 'skills', 'summary', 'interests', 'languages'] }), 'A');
+    assert.ok(yOf(a, 'section:education') < yOf(a, 'section:experience'));
+    assert.ok(yOf(a, 'section:experience') < yOf(a, 'section:skills'));
+    assert.ok(yOf(a, 'section:interests') < yOf(a, 'section:languages'), 'la bande suit aussi');
+    assert.ok(yOf(a, 'section:contact') > yOf(a, 'section:languages'), 'les sections non citées passent après');
+    const m = model('model_b', { order: ['education', 'summary', 'experience', 'langSkills'] });
+    const b = layoutPreview(m, 'B');
+    assert.ok(yOf(b, 'section:education') < yOf(b, 'section:experience'));
+    assert.equal(b.fit.fits, true);
+    const xml = readZip(renderDocx(m, { title: 't', gabarit: 'B' })).read('word/document.xml').toString();
+    assert.ok(xml.indexOf('FORMATION') > 0 && xml.indexOf('FORMATION') < xml.indexOf('EXPÉRIENCES PROFESSIONNELLES'));
+  });
+
+  test('taille fixée : imprimée telle quelle, refusée si elle ne tient pas ; photo coupée au choix', () => {
+    const f = fitPage(model('model_a', { size: 0.92 }), 'A');
+    assert.equal(f.fixed, true);
+    assert.equal(f.scale, 0.92);
+    const auto = fitPage(model('model_a', {}), 'A');
+    assert.equal(auto.fixed, false);
+    assert.equal(auto.scale, 1);
+    const filler = 'Conception et suivi d\'une application React et Node.js utilisée par 40 agences, avec documentation bilingue';
+    const big = buildCvModel({ profile: p, lang: 'fr', variant: 'model_a', content: {
+      ...g.cv.model_a.fr, style: { size: 1 }, experiences: g.cv.model_a.fr.experiences.map((e) => ({ ...e, bullets: Array(10).fill(filler) })),
+    } });
+    const tight = fitPage(big, 'A');
+    assert.equal(tight.fits, false, 'à taille fixe, pas de resserrement');
+    const withPhoto = { ...p, identity: { ...p.identity, photo_id: 'a'.repeat(32) } };
+    assert.ok(buildCvModel({ profile: withPhoto, content: g.cv.model_a.fr, lang: 'fr', variant: 'model_a' }).photo);
+    assert.equal(buildCvModel({ profile: withPhoto, content: { ...g.cv.model_a.fr, style: { photo: false } }, lang: 'fr', variant: 'model_a' }).photo, null);
+  });
+
+  test('aperçu : chaque texte porte sa source, sa taille et sa police ; lignes mesurées', () => {
+    const l = layoutPreview(model('model_a', undefined), 'A');
+    const keys = keysOf(l);
+    for (const k of ['headline', 'summary', 'section:experience', 'exphead:exp-1', 'exp:exp-1:0', 'edu:edu-1', 'skills:0', 'interest:0', 'profile:contact', 'profile:identity']) assert.ok(keys.includes(k), k);
+    const head = l.pages[0].boxes.find((b) => b.k === 'headline');
+    assert.equal(head.f, 'Helvetica-Bold');
+    assert.ok(head.s > 9);
+    const sum = l.blocks.find((b) => b.k === 'summary');
+    assert.ok(sum.lines >= 1 && sum.last_chars > 0 && sum.fill > 0 && sum.fill <= 1);
+    assert.ok(!l.blocks.some((b) => b.k.startsWith('section:') || b.k.startsWith('profile:')), 'seuls les textes modifiables sont mesurés');
+    assert.ok(l.pages[0].items.every((i) => !('k' in i)), 'le relevé des textes reste léger');
+  });
+});
+
+describe('preuves d\'un mot-clé dans le profil', () => {
+  test('faits, compétences et certifications qui le citent ; rien si absent', () => {
+    const ev = keywordEvidence(profile(), ['stagiaires', 'docker', 'TOEIC', 'Kubernetes']);
+    assert.deepEqual(ev.map((e) => e.in_profile), [true, true, true, false]);
+    assert.deepEqual(ev[0].proofs[0], { kind: 'experience', ref: 'exp-1', org: ev[0].proofs[0].org, index: 2, text: 'Encadrement de 2 stagiaires' });
+    assert.equal(ev[1].proofs[0].kind, 'skill');
+    assert.equal(ev[1].proofs[0].text, 'Docker');
+    assert.equal(ev[2].proofs[0].kind, 'certification');
+    assert.deepEqual(ev[3].proofs, []);
+    assert.deepEqual(keywordEvidence(null, ['x']), [{ keyword: 'x', in_profile: false, proofs: [] }]);
   });
 });
 

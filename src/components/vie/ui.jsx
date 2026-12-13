@@ -92,14 +92,47 @@ export const VIE_CSS = `
 .vie-mini { border: 1px solid ${LINE}; background: transparent; color: rgba(232,228,248,0.8); border-radius: 6px; min-width: 30px; min-height: 30px; padding: 2px 8px; cursor: pointer; font-size: 13px; }
 .vie-mini:disabled { opacity: 0.35; cursor: not-allowed; }
 .vie-editor { display: grid; grid-template-columns: 1fr; gap: 16px; }
-.vie-page { background: #fff; border-radius: 4px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); overflow: hidden; }
-.vie-page svg { display: block; width: 100%; height: auto; }
+.vie-page { position: relative; background: #fff; border-radius: 4px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
+.vie-page svg { display: block; width: 100%; height: auto; border-radius: 4px; }
+.vie-hit { cursor: text; outline: none; }
+.vie-hit rect { fill: transparent; stroke: none; }
+.vie-hit:hover rect, .vie-hit:focus-visible rect, .vie-hit[data-active] rect { fill: rgba(63,60,235,0.07); stroke: #3F3CEB; stroke-width: 0.7; stroke-dasharray: 3 2; }
+.vie-hit:focus-visible rect { stroke-width: 1.4; stroke-dasharray: none; }
+.vie-inplace { position: absolute; z-index: 3; }
+.vie-inplace-bar { position: absolute; bottom: 100%; left: -2px; right: auto; margin-bottom: 3px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; background: #120b26; color: ${TEXT}; border: 1px solid rgba(${ACC_RGB},0.55); border-radius: 6px; padding: 4px 8px; font-size: 11.5px; font-family: 'Inter', sans-serif; min-width: min(220px, 70vw); max-width: min(420px, 88vw); box-sizing: border-box; box-shadow: 0 6px 18px rgba(0,0,0,0.35); }
+.vie-inplace[data-right] .vie-inplace-bar { left: auto; right: -2px; }
+.vie-inplace-input { display: block; width: calc(100% + 6px); margin: -3px; box-sizing: border-box; resize: none; overflow: hidden; background: #fff; color: #1d1d1f; border: 1.5px solid #3F3CEB; border-radius: 3px; padding: 2px; box-shadow: 0 6px 22px rgba(20,10,60,0.35); }
+.vie-inplace-input:focus { outline: 2px solid rgba(63,60,235,0.35); outline-offset: 1px; }
+.vie-inmenu { position: absolute; z-index: 3; display: grid; gap: 8px; min-width: min(240px, 80vw); max-width: min(360px, 90vw); box-sizing: border-box; background: #120b26; color: ${TEXT}; border: 1px solid rgba(${ACC_RGB},0.55); border-radius: 10px; padding: 10px 12px; font-size: 13px; box-shadow: 0 10px 28px rgba(0,0,0,0.45); }
+.vie-inmenu .vie-field > span { text-transform: none; letter-spacing: 0; }
+.vie-root a.vie-link { display: inline-flex; align-items: center; text-decoration: none; color: rgba(232,228,248,0.85); }
+.vie-check { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
+.vie-check input { accent-color: ${ACC}; }
+.vie-check input[type="color"] { width: 34px; height: 30px; padding: 0; border: 1px solid ${LINE}; border-radius: 6px; background: transparent; cursor: pointer; }
+.vie-fs { border: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
+.vie-fs > legend { padding: 0; margin-bottom: 4px; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: ${MUTED}; font-weight: 600; }
+.vie-secs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.vie-sec { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 5px 8px; border: 1px solid rgba(80,50,130,0.2); border-radius: 8px; font-size: 13px; }
+.vie-sec[data-hidden] .vie-sec-name { text-decoration: line-through; color: ${MUTED}; }
+.vie-swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.25); cursor: pointer; padding: 0; }
+.vie-swatch[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px ${ACC}; }
+.vie-swatch-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; }
+.vie-style { gap: 12px; }
+.vie-style-sum { cursor: pointer; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.vie-cuts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12.5px; line-height: 1.45; }
+.vie-cuts li { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.vie-cuts button, .vie-ev-proof button { white-space: nowrap; flex: 0 0 auto; }
+.vie-ev { display: grid; gap: 4px; justify-items: start; padding-top: 6px; border-top: 1px solid rgba(80,50,130,0.18); }
+.vie-ev-proof { display: flex; gap: 8px; align-items: center; justify-content: space-between; width: 100%; }
+.vie-diff { margin: 0; font-size: 13px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.vie-diff del, .vie-msgs del, p del { color: ${BAD}; background: rgba(255,100,120,0.12); text-decoration: line-through; }
+.vie-diff ins, p ins { color: ${OK}; background: rgba(120,220,160,0.12); text-decoration: underline; }
 .vie-page + .vie-page { margin-top: 12px; outline: 3px solid ${BAD}; }
 .vie-msgs { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
 .vie-pane-tabs { display: flex; gap: 6px; }
 @media (min-width: 980px) {
   .vie-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-  .vie-editor-preview { position: sticky; top: 12px; }
+  .vie-editor-preview { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; overflow-x: visible; padding-top: 30px; margin-top: -30px; }
   .vie-pane-tabs { display: none; }
   .vie-editor [data-pane] { display: block !important; }
 }

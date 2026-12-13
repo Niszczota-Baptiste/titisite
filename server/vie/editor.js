@@ -4,7 +4,8 @@ import { validatedProfile } from './profile.js';
 import { period } from './render/model.js';
 import { layoutPreview } from './render/pdf.js';
 import { describeTemplates } from './render/templates.js';
-import { keywordCoverage, reviewOut } from './review.js';
+import { keywordCoverage, keywordEvidence, reviewOut } from './review.js';
+import { getSettings } from './settings.js';
 import { VieError, parseJson } from './util.js';
 
 // Éditeur de documents (propriétaire) : contenu d'une version, aperçu fidèle
@@ -33,6 +34,8 @@ function profileFacts(p) {
     education: (p.education || []).map((e) => entry(e, 'degree')),
     skills: (p.skills || []).map((g) => ({ group: g.group, group_en: g.group_en || null, items: g.items })),
     interests: (p.interests || []).map((i) => (typeof i === 'string' ? { label_fr: i, label_en: null } : i)),
+    // Seulement le fait qu'une photo existe (le panneau de style le signale).
+    has_photo: Boolean(p.identity?.photo_id),
   };
 }
 
@@ -51,8 +54,12 @@ export function editorState(ownerId, generationId) {
     fit: validation.fit || null,
     review: reviewOut(g),
     profile: profile ? { version: profile.version, ...profileFacts(profile.data) } : null,
-    templates: describeTemplates(),
+    templates: describeTemplates({ withStyle: true }),
+    default_style: getSettings(ownerId).cv_style,
     documents: DOC_KEYS,
+    // Les autres versions de la même offre, pour comparer.
+    versions: db.prepare(`SELECT id, version, source, created_at FROM vie_generations WHERE owner_id = ? AND offer_id = ? ORDER BY version DESC`)
+      .all(ownerId, g.offer_id).map((v) => ({ ...v, source: v.source || 'runner' })),
   };
 }
 
@@ -68,7 +75,7 @@ export function previewDocument(ownerId, offerRow, { doc, content }) {
   // Le document lui-même, normalisé seul : un autre document en erreur ne
   // doit pas empêcher de voir celui-ci.
   const one = kind === 'cv'
-    ? { cv: { [variant]: { [lang]: normalizeCv(content?.cv?.[variant]?.[lang]) } }, letter: {} } // eslint-disable-line security/detect-object-injection -- clés validées par DOC_KEYS
+    ? { cv: { [variant]: { [lang]: normalizeCv(content?.cv?.[variant]?.[lang], variant) } }, letter: {} } // eslint-disable-line security/detect-object-injection -- clés validées par DOC_KEYS
     : { cv: {}, letter: { [variant]: normalizeLetter(content?.letter?.[variant]) } }; // eslint-disable-line security/detect-object-injection
   const m = modelsFor({ profile: profile.data, offer, content: one, dateIso: new Date().toISOString().slice(0, 10), only: doc });
   const target = m.find((x) => docKey(x) === doc);
@@ -78,8 +85,12 @@ export function previewDocument(ownerId, offerRow, { doc, content }) {
     doc, profile_version: profile.version, layout,
     errors: errors.filter(mine), warnings: warnings.filter(mine),
     other_errors: errors.filter((e) => !mine(e)).length,
-    coverage: kind === 'cv' ? keywordCoverage(offer, target.model) : null,
+    coverage: kind === 'cv' ? withEvidence(keywordCoverage(offer, target.model), profile.data) : null,
   };
+}
+
+function withEvidence(coverage, profileData) {
+  return { ...coverage, evidence: keywordEvidence(profileData, coverage.missing) };
 }
 
 // Contrôle automatique d'une version enregistrée, document par document.

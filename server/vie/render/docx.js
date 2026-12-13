@@ -1,5 +1,6 @@
 import { readPhoto } from '../photo.js';
 import { marginAt } from './pdf.js';
+import { SECTIONS, normalizeStyle, ordered } from './style.js';
 import { zipBuffers } from './zip.js';
 
 // Rendu Word (.docx) des CV (gabarits A et B) et des lettres.
@@ -25,10 +26,10 @@ const THEMES = {
   B: { body: 'Arial', head: 'Arial', accent: '202124', muted: '202124', size: 18 },
   L: { body: 'Arial', head: 'Arial', accent: '1F3A68', muted: '5A6270', size: 22 },
 };
-const BLUE = '3F3CEB';
 const DARK = '202124';
 const WHITE = 'FFFFFF';
 const upper = (x) => String(x ?? '').toLocaleUpperCase('fr-FR');
+const hex = (c) => String(c || '').replace(/^#/, '').toUpperCase();
 const tw = (pt) => Math.round(pt * 20);
 const EMU = 12700;
 
@@ -127,88 +128,107 @@ function table(doc, cols, rows) {
 
 const PAGE = { w: 11906, h: 16838 }; // A4 ; marges selon l'échelle (1,8 cm à 1)
 
-// Modèle A : une ligne de tableau sur toute la page — bande bleue à gauche
+// Modèle A : une ligne de tableau sur toute la page — bande colorée à gauche
 // (photo, coordonnées, langues, intérêts, engagements), colonne principale.
+// Couleur, ordre des sections et sections masquées : ceux du style.
 function cvA(doc, m) {
+  const st = m.style || normalizeStyle(null, 'model_a');
+  const ACC = hex(st.accent);
   const lab = m.labels.a;
   const colon = m.labels.colon;
   const w = { color: WHITE };
-  const b = { color: BLUE };
+  const b = { color: ACC };
   const side = doc.capture(() => {
     if (m.photo?.buffer) doc.q(doc.image(m.photo.buffer, 172.9, 230.5), { indent: 180, after: 9.1 });
     const head = (title, size = 14.5, after = 6.1) => doc.q(doc.run(title, { bold: true, size: size * 2, ...w }), { line: size * 1.17, after, keepNext: true });
-    const lines = [];
-    m.address.forEach((a, i) => lines.push([doc.run(a, { size: 19, ...w }), i < m.address.length - 1 ? 0 : 4.9]));
-    if (m.email) lines.push([doc.hyper(m.email, `mailto:${m.email}`, { size: 19, underline: true, ...w }), 3.1]);
-    if (m.phone) lines.push([doc.run(m.phone, { size: 19, ...w }), 3.1]);
-    for (const l of m.links) lines.push([doc.hyper(l.text, l.link, { size: 19, underline: true, ...w }), 3.1]);
-    if (m.license) lines.push([doc.run(m.license, { size: 19, ...w }), 3.1]);
-    if (lines.length) {
-      head(lab.contact);
-      lines.forEach(([r, after], i) => doc.q(r, { line: 11.7, after: i === lines.length - 1 ? 12.7 : after }));
-    }
-    if (m.languages.length) {
-      head(lab.languages);
-      m.languages.forEach((l, i) => doc.q(`${doc.run(l.level ? `${l.name}${colon}` : l.name, { bold: true, size: 19, ...w })}${l.level ? doc.run(l.level, { size: 19, ...w }) : ''}`, { line: 11.5, after: i === m.languages.length - 1 ? 12 : 5.1 }));
-    }
-    if (m.interests.length) {
-      head(lab.interests);
-      m.interests.forEach((it, i) => doc.q(doc.run(it, { size: 19, ...w }), { line: 11.5, after: i === m.interests.length - 1 ? 12 : 5.1 }));
-    }
-    if (m.engagements.length) {
-      head(lab.engagements, 13, 6.4);
-      for (const e of m.engagements) {
-        doc.q(doc.run(`${e.role}, ${e.org}`, { bold: true, size: 18, ...w }), { line: 11, after: e.description ? 2.1 : 6.1, keepNext: Boolean(e.description) });
-        if (e.description) doc.q(doc.run(e.description, { size: 18, ...w }), { line: 11, after: 6.1 });
-      }
-    }
+    const SIDE = {
+      contact: () => {
+        const lines = [];
+        m.address.forEach((a, i) => lines.push([doc.run(a, { size: 19, ...w }), i < m.address.length - 1 ? 0 : 4.9]));
+        if (m.email) lines.push([doc.hyper(m.email, `mailto:${m.email}`, { size: 19, underline: true, ...w }), 3.1]);
+        if (m.phone) lines.push([doc.run(m.phone, { size: 19, ...w }), 3.1]);
+        for (const l of m.links) lines.push([doc.hyper(l.text, l.link, { size: 19, underline: true, ...w }), 3.1]);
+        if (m.license) lines.push([doc.run(m.license, { size: 19, ...w }), 3.1]);
+        if (!lines.length) return;
+        head(lab.contact);
+        lines.forEach(([r, after], i) => doc.q(r, { line: 11.7, after: i === lines.length - 1 ? 12.7 : after }));
+      },
+      languages: () => {
+        if (!m.languages.length) return;
+        head(lab.languages);
+        m.languages.forEach((l, i) => doc.q(`${doc.run(l.level ? `${l.name}${colon}` : l.name, { bold: true, size: 19, ...w })}${l.level ? doc.run(l.level, { size: 19, ...w }) : ''}`, { line: 11.5, after: i === m.languages.length - 1 ? 12 : 5.1 }));
+      },
+      interests: () => {
+        if (!m.interests.length) return;
+        head(lab.interests);
+        m.interests.forEach((it, i) => doc.q(doc.run(it, { size: 19, ...w }), { line: 11.5, after: i === m.interests.length - 1 ? 12 : 5.1 }));
+      },
+      engagements: () => {
+        if (!m.engagements.length) return;
+        head(lab.engagements, 13, 6.4);
+        for (const e of m.engagements) {
+          doc.q(doc.run(`${e.role}, ${e.org}`, { bold: true, size: 18, ...w }), { line: 11, after: e.description ? 2.1 : 6.1, keepNext: Boolean(e.description) });
+          if (e.description) doc.q(doc.run(e.description, { size: 18, ...w }), { line: 11, after: 6.1 });
+        }
+      },
+    };
+    for (const key of ordered(st, SECTIONS.A.side)) SIDE[key](); // eslint-disable-line security/detect-object-injection -- clés fixes
   });
   const main = doc.capture(() => {
     if (m.last_name) doc.q(doc.run(upper(m.last_name), { bold: true, size: 70, ...b }), { line: 39.2 });
     if (m.first_name) doc.q(doc.run(m.first_name, { bold: true, size: 56, ...b }), { line: 33, after: 4.8 });
     if (m.headline) doc.q(doc.run(upper(m.headline), { bold: true, size: 24, ...b }), { line: 14, after: 3.5 });
     if (m.subtitle) doc.q(doc.run(m.subtitle, { size: 20, ...b }), { line: 12, after: 3 });
-    const section = (title) => doc.q(doc.run(title, { bold: true, size: 28, ...b }), { line: 16.5, before: 6.9, after: 8.4, border: 2, borderColor: BLUE, keepNext: true });
-    if (m.summary) { section(lab.profile); doc.q(doc.run(m.summary, { size: 18, ...b }), { line: 11.1, after: 7.5 }); }
-    if (m.skills.length) {
-      section(lab.skills);
-      m.skills.forEach((s, i) => doc.q(`${doc.run(`${s.title}${colon}`, { bold: true, size: 18, ...b })}${doc.run(s.items.join(', '), { size: 18, ...b })}`, { line: 11.1, after: i === m.skills.length - 1 ? 7.5 : 2.8 }));
-    }
-    if (m.experience.length) {
-      section(lab.experience);
-      m.experience.forEach((e, i) => {
-        const lastEntry = i === m.experience.length - 1;
-        doc.q(doc.run([e.employer, e.city].filter(Boolean).join(' - '), { bold: true, size: 20, ...b }), { line: 12, after: 1.2, keepNext: true });
-        doc.q(doc.run(e.title, { bold: true, size: 19, ...b }), { line: 11.5, after: 0.5, keepNext: true });
-        if (e.meta) doc.q(doc.run(e.meta, { italic: true, size: 18, ...b }), { line: 11, after: 3.1, keepNext: e.bullets.length > 0 });
-        e.bullets.forEach((x, j) => doc.q(doc.run(x, { size: 18, ...b }), { numId: 3, line: 11.1, after: j === e.bullets.length - 1 ? (lastEntry ? 7.8 : 3.9) : 0 }));
-      });
-    }
-    if (m.education.length) {
-      section(lab.education);
-      for (const e of m.education) {
-        doc.q(doc.run([[e.school, e.city].filter(Boolean).join(', '), e.meta].filter(Boolean).join(' - '), { bold: true, size: 19, ...b }), { line: 11.5, after: 2.1, keepNext: Boolean(e.description) });
-        if (e.description) doc.q(doc.run(e.description, { size: 18, ...b }), { line: 11, after: 5.2 });
-      }
-    }
+    const section = (title) => doc.q(doc.run(title, { bold: true, size: 28, ...b }), { line: 16.5, before: 6.9, after: 8.4, border: 2, borderColor: ACC, keepNext: true });
+    const MAIN = {
+      summary: () => { if (m.summary) { section(lab.profile); doc.q(doc.run(m.summary, { size: 18, ...b }), { line: 11.1, after: 7.5 }); } },
+      skills: () => {
+        if (!m.skills.length) return;
+        section(lab.skills);
+        m.skills.forEach((s, i) => doc.q(`${doc.run(`${s.title}${colon}`, { bold: true, size: 18, ...b })}${doc.run(s.items.join(', '), { size: 18, ...b })}`, { line: 11.1, after: i === m.skills.length - 1 ? 7.5 : 2.8 }));
+      },
+      experience: () => {
+        if (!m.experience.length) return;
+        section(lab.experience);
+        m.experience.forEach((e, i) => {
+          const lastEntry = i === m.experience.length - 1;
+          doc.q(doc.run([e.employer, e.city].filter(Boolean).join(' - '), { bold: true, size: 20, ...b }), { line: 12, after: 1.2, keepNext: true });
+          doc.q(doc.run(e.title, { bold: true, size: 19, ...b }), { line: 11.5, after: 0.5, keepNext: true });
+          if (e.meta) doc.q(doc.run(e.meta, { italic: true, size: 18, ...b }), { line: 11, after: 3.1, keepNext: e.bullets.length > 0 });
+          e.bullets.forEach((x, j) => doc.q(doc.run(x, { size: 18, ...b }), { numId: 3, line: 11.1, after: j === e.bullets.length - 1 ? (lastEntry ? 7.8 : 3.9) : 0 }));
+        });
+      },
+      education: () => {
+        if (!m.education.length) return;
+        section(lab.education);
+        for (const e of m.education) {
+          doc.q(doc.run([[e.school, e.city].filter(Boolean).join(', '), e.meta].filter(Boolean).join(' - '), { bold: true, size: 19, ...b }), { line: 11.5, after: 2.1, keepNext: Boolean(e.description) });
+          if (e.description) doc.q(doc.run(e.description, { size: 18, ...b }), { line: 11, after: 5.2 });
+        }
+      },
+    };
+    for (const key of ordered(st, SECTIONS.A.main)) MAIN[key](); // eslint-disable-line security/detect-object-injection -- clés fixes
   });
   table(doc, [4252, 7198], [{
     height: 16080,
-    cells: [{ xml: side, fill: BLUE, mar: { top: 396, left: 398, right: 240 } }, { xml: main, mar: { top: 400, left: 454 } }],
+    cells: [{ xml: side, fill: ACC, mar: { top: 396, left: 398, right: 240 } }, { xml: main, mar: { top: 400, left: 454 } }],
   }]);
   // Word exige un paragraphe après un tableau : 1 pt, sans espacement.
   doc.q('', { line: 1 });
 }
 
 // Modèle B : en-tête photo + identité, sections pleine largeur titrées en
-// capitales et filet, une ligne de tableau par entrée (date | contenu).
+// capitales et filet, une ligne de tableau par entrée (date | contenu). La
+// couleur du style teinte le nom, les titres et les filets.
 function cvB(doc, m) {
+  const st = m.style || normalizeStyle(null, 'model_b');
+  const ACC = hex(st.accent);
   const lab = m.labels.b;
   const colon = m.labels.colon;
   const d = { color: DARK };
   const CW = PAGE.w - 2 * 850;
   const identity = () => {
-    doc.q(doc.run(upper(`${m.last_name} ${m.first_name}`), { bold: true, size: 44, ...d }), { line: 25, after: 3.8 });
+    doc.q(doc.run(upper(`${m.last_name} ${m.first_name}`), { bold: true, size: 44, color: ACC }), { line: 25, after: 3.8 });
     if (m.headline) doc.q(doc.run(m.headline, { bold: true, size: 26, ...d }), { line: 15, after: 5.4 });
     const info = [];
     if (m.personal) info.push(doc.run(m.personal, { size: 18, ...d }));
@@ -223,37 +243,49 @@ function cvB(doc, m) {
     const text = doc.capture(identity);
     table(doc, [1926, CW - 1926], [{ cells: [{ xml: photo }, { xml: text }] }]);
   } else identity();
-  // Écarts avant un titre : ceux du modèle, moins l'interligne de ce qui précède.
-  const section = (title, after = 9.7, before = 9) => doc.q(doc.run(upper(title), { bold: true, size: 22, ...d }), { line: 13, before, after, border: 2, borderColor: DARK, keepNext: true });
+  // Écart avant un titre : celui du modèle selon ce qui précède, moins
+  // l'interligne de ce qui précède.
+  const BEFORE = { summary: 7.3, experience: 12, education: 15.9, langSkills: 12 };
+  let prev = null;
+  const section = (key, title, after = 9.7) => {
+    doc.q(doc.run(upper(title), { bold: true, size: 22, color: ACC }), { line: 13, before: prev ? BEFORE[prev] : 9, after, border: 2, borderColor: ACC, keepNext: true }); // eslint-disable-line security/detect-object-injection -- clés fixes
+    prev = key;
+  };
   const DATE = 1926;
   const dated = (rows) => table(doc, [DATE, CW - DATE], rows.map(([meta, xml]) => ({
     cells: [{ xml: doc.capture(() => doc.q(doc.run(meta, { italic: true, size: 18, ...d }), { line: 11 })) }, { xml }],
   })));
-  if (m.summary) { section(lab.profile); doc.q(doc.run(m.summary, { size: 19, ...d }), { line: 11.6 }); }
-  if (m.experience.length) {
-    section(lab.experience, 13, m.summary ? 7.3 : 9);
-    dated(m.experience.map((e, i) => [e.meta, doc.capture(() => {
-      const last = i === m.experience.length - 1 ? 0 : 11.6;
-      doc.q(doc.run([e.employer, e.title].filter(Boolean).join(' - '), { bold: true, size: 20, ...d }), { line: 12, after: 1.3 });
-      if (e.location) doc.q(doc.run(e.location, { italic: true, size: 18, ...d }), { line: 11, after: e.bullets.length ? 3.1 : last });
-      e.bullets.forEach((x, j) => doc.q(doc.run(x, { size: 19, ...d }), { numId: 3, line: 11.6, after: j === e.bullets.length - 1 ? last : 0 }));
-    })]));
-  }
-  if (m.education.length) {
-    section(lab.education, 11.6, 12);
-    dated(m.education.map((e, i) => [e.meta, doc.capture(() => {
-      const last = i === m.education.length - 1 ? 0 : 10.6;
-      doc.q(doc.run([e.school, e.city].filter(Boolean).join(', '), { bold: true, size: 20, ...d }), { line: 12, after: e.description ? 2.2 : last });
-      if (e.description) doc.q(doc.run(e.description, { size: 19, ...d }), { line: 11.4, after: last });
-    })]));
-  }
-  if (m.languageSentence || m.skills.length || m.interests.length) {
-    section(lab.langSkills, 9.6, m.education.length ? 15.9 : 12);
-    if (m.languageSentence) doc.q(doc.run(m.languageSentence, { size: 18, ...d }), { line: 11, after: 3.9 });
-    const lab2 = (title, rest) => doc.q(`${doc.run(`${title}${colon}`, { bold: true, size: 18, ...d })}${doc.run(rest, { size: 18, ...d })}`, { line: 11, after: 2.8 });
-    for (const s of m.skills) lab2(s.title, s.items.join(', '));
-    if (m.interests.length) lab2(lab.interests, m.interests.join(', '));
-  }
+  const MAIN = {
+    summary: () => { if (m.summary) { section('summary', lab.profile); doc.q(doc.run(m.summary, { size: 19, ...d }), { line: 11.6 }); } },
+    experience: () => {
+      if (!m.experience.length) return;
+      section('experience', lab.experience, 13);
+      dated(m.experience.map((e, i) => [e.meta, doc.capture(() => {
+        const last = i === m.experience.length - 1 ? 0 : 11.6;
+        doc.q(doc.run([e.employer, e.title].filter(Boolean).join(' - '), { bold: true, size: 20, ...d }), { line: 12, after: 1.3 });
+        if (e.location) doc.q(doc.run(e.location, { italic: true, size: 18, ...d }), { line: 11, after: e.bullets.length ? 3.1 : last });
+        e.bullets.forEach((x, j) => doc.q(doc.run(x, { size: 19, ...d }), { numId: 3, line: 11.6, after: j === e.bullets.length - 1 ? last : 0 }));
+      })]));
+    },
+    education: () => {
+      if (!m.education.length) return;
+      section('education', lab.education, 11.6);
+      dated(m.education.map((e, i) => [e.meta, doc.capture(() => {
+        const last = i === m.education.length - 1 ? 0 : 10.6;
+        doc.q(doc.run([e.school, e.city].filter(Boolean).join(', '), { bold: true, size: 20, ...d }), { line: 12, after: e.description ? 2.2 : last });
+        if (e.description) doc.q(doc.run(e.description, { size: 19, ...d }), { line: 11.4, after: last });
+      })]));
+    },
+    langSkills: () => {
+      if (!(m.languageSentence || m.skills.length || m.interests.length)) return;
+      section('langSkills', lab.langSkills, 9.6);
+      if (m.languageSentence) doc.q(doc.run(m.languageSentence, { size: 18, ...d }), { line: 11, after: 3.9 });
+      const lab2 = (title, rest) => doc.q(`${doc.run(`${title}${colon}`, { bold: true, size: 18, ...d })}${doc.run(rest, { size: 18, ...d })}`, { line: 11, after: 2.8 });
+      for (const s of m.skills) lab2(s.title, s.items.join(', '));
+      if (m.interests.length) lab2(lab.interests, m.interests.join(', '));
+    },
+  };
+  for (const key of ordered(st, SECTIONS.B.main)) MAIN[key](); // eslint-disable-line security/detect-object-injection -- clés fixes
 }
 
 function letter(doc, m) {
