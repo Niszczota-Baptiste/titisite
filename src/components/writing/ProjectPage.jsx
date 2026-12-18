@@ -6,6 +6,8 @@ import { useReveal } from '../../hooks/useReveal';
 import { AmbientEffect } from './AmbientEffect';
 import { WorldAtlas } from './map/WorldAtlas';
 import { WritingWorldMap } from './map/WorldMap';
+import { Icon } from '../../site/Icon';
+import { firstReadable, lastRead } from './tree';
 import { WritingLibrary } from './WritingLibrary';
 import { Avatar, hexToRgb } from './tokens';
 import { NotFound, ReaderNav, ReaderShell, loadingStyle } from './shell';
@@ -41,6 +43,18 @@ export function ProjectPage() {
 
   const acc = project.accentColor || '#c9a8e8';
   const rgb = hexToRgb(acc) || '201,168,232';
+  const start = firstReadable(project.entries);
+  const resume = lastRead(slug, project.entries);
+  const go = resume || start;
+  const hasMap = project.worldmaps?.length > 0 || project.map?.zones?.length > 0;
+  const jump = (id) => (e) => {
+    e.preventDefault();
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const goLink = (to) => (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); goWriting(to);
+  };
 
   return (
     <ReaderShell>
@@ -57,10 +71,37 @@ export function ProjectPage() {
           </h1>
           {project.subtitle && <p style={{ fontFamily: "'Inter',sans-serif", fontSize: 16, color: 'rgba(180,170,200,0.75)', lineHeight: 1.7, maxWidth: 620 }}>{project.subtitle}</p>}
           {project.description && <p style={{ fontFamily: "'Inter',sans-serif", fontSize: 14, color: 'rgba(160,150,185,0.7)', lineHeight: 1.8, maxWidth: 620, marginTop: 12, fontStyle: 'italic' }}>{project.description}</p>}
+          <nav className="bn-wjump" aria-label="Dans cet univers">
+            {go && (
+              <a href={`/projets/ecriture/${slug}/${go.slug}`} onClick={goLink(`/projets/ecriture/${slug}/${go.slug}`)} className="bn-btn bn-btn--accent bn-btn--sm">
+                <Icon name="book" size={15} />{resume ? 'Reprendre' : 'Commencer la lecture'} · {go.title}
+              </a>
+            )}
+            {resume && start && start.slug !== resume.slug && (
+              <a href={`/projets/ecriture/${slug}/${start.slug}`} onClick={goLink(`/projets/ecriture/${slug}/${start.slug}`)} className="bn-btn bn-btn--ghost bn-btn--sm">
+                Depuis le début · {start.title}
+              </a>
+            )}
+            {go && <span className="bn-wjump-sep" aria-hidden="true" />}
+            <a href="#u-livres" onClick={jump('u-livres')} className="bn-fpill">Livres</a>
+            {hasMap && <a href="#u-carte" onClick={jump('u-carte')} className="bn-fpill">Carte</a>}
+            {!!project.characters.length && <a href="#u-persos" onClick={jump('u-persos')} className="bn-fpill">Personnages</a>}
+            {!!project.glossary.length && <a href="#u-lexique" onClick={jump('u-lexique')} className="bn-fpill">Lexique</a>}
+          </nav>
         </header>
 
+        <section id="u-livres" style={{ marginBottom: 64, scrollMarginTop: 90 }}>
+          <Heading rgb={rgb}>Livres</Heading>
+          <WritingLibrary
+            works={project.entries}
+            accentHex={acc}
+            emptyHint="Aucun contenu publié pour le moment."
+            cardTo={(b) => `/projets/ecriture/${slug}/${b.slug}`}
+          />
+        </section>
+
         {project.worldmaps?.length > 0 ? (
-          <section style={{ marginBottom: 64 }}>
+          <section id="u-carte" style={{ marginBottom: 64, scrollMarginTop: 90 }}>
             <Heading rgb={rgb}>Carte du monde</Heading>
             <WorldAtlas
               worldmaps={project.worldmaps}
@@ -72,7 +113,7 @@ export function ProjectPage() {
           </section>
         ) : project.map?.zones?.length > 0 && (
           // Legacy project-level voxel map (pre « monde → cité » hierarchy).
-          <section style={{ marginBottom: 64 }}>
+          <section id="u-carte" style={{ marginBottom: 64, scrollMarginTop: 90 }}>
             <Heading rgb={rgb}>Carte du monde</Heading>
             <WritingWorldMap
               map={project.map}
@@ -85,17 +126,9 @@ export function ProjectPage() {
           </section>
         )}
 
-        <Heading rgb={rgb}>Contenu</Heading>
-        <WritingLibrary
-          works={project.entries}
-          accentHex={acc}
-          emptyHint="Aucun contenu publié pour le moment."
-          cardTo={(b) => `/projets/ecriture/${slug}/${b.slug}`}
-        />
-
         {!!project.characters.length && (
           <>
-            <Heading rgb={rgb} style={{ marginTop: 72 }}>Personnages</Heading>
+            <Heading id="u-persos" rgb={rgb} style={{ marginTop: 72 }}>Personnages</Heading>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(240px,1fr))', gap: 14 }}>
               {project.characters.map((c) => (
                 <button type="button"
@@ -118,7 +151,7 @@ export function ProjectPage() {
 
         {!!project.glossary.length && (
           <>
-            <Heading rgb={rgb} style={{ marginTop: 72 }}>Lexique</Heading>
+            <Heading id="u-lexique" rgb={rgb} style={{ marginTop: 72 }}>Lexique</Heading>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', gap: 12 }}>
               {project.glossary.map((g) => (
                 <div key={g.id} style={{ background: 'rgba(14,9,28,0.6)', border: `1px solid rgba(${rgb},0.16)`, borderRadius: 12, padding: '14px 16px' }}>
@@ -135,9 +168,9 @@ export function ProjectPage() {
   );
 }
 
-function Heading({ children, rgb, style }) {
+function Heading({ id, children, rgb, style }) {
   return (
-    <h2 style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 14, fontWeight: 700, color: `rgba(${rgb},0.85)`, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 20, ...style }}>
+    <h2 id={id} style={{ scrollMarginTop: 90, fontFamily: "'Space Grotesk',sans-serif", fontSize: 14, fontWeight: 700, color: `rgba(${rgb},0.85)`, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 20, ...style }}>
       <span style={{ color: `rgba(${rgb},0.4)` }}># </span>{children}
     </h2>
   );

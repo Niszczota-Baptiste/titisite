@@ -8,9 +8,9 @@ Système de cartes à deux niveaux, inspiré de Minecraft :
    hiérarchisés (👑 royaume / 🏰 capitale toujours étiquetés, villages au
    zoom). Cliquer un lieu joue une plongée cinématique puis ouvre sa page de
    lore. Affichées sur la page de l'univers (`/projets/ecriture/:project`) dès
-   qu'une carte-monde existe (sinon, la carte voxel projet legacy s'affiche
+   qu'une carte-monde existe (sinon, l'ancienne carte projet s'affiche
    encore).
-2. **Cartes locales** — le diorama **voxel 3D/2D** d'un élément (cité,
+2. **Cartes locales** — le diorama **3D/2D** d'un élément (cité,
    région… = `writing_works`), affiché sur sa page de lecture quand il a des
    zones. C'est l'ancien moteur de carte d'univers, descendu d'un niveau.
 
@@ -22,16 +22,22 @@ vallée des âmes, basalte, End).
 
 ## Modes d'affichage des cartes locales
 
-- **3D** : monde isométrique voxel (three.js + react-three-fiber), rotation /
-  zoom, survol (halo + aperçu), clic (zoom cinématique + panneau latéral),
-  bascule **jour / nuit** (transition douce type lever de soleil), brume au
-  sol, lucioles, eau scintillante animée, étoiles la nuit.
-- **2D** : carte type « carte de Minecraft », **générée automatiquement depuis
-  les mêmes grilles que la 3D** (`terrain.js` est sans three.js) : canvas
-  pixelisé avec ombrage de relief NW, marqueurs DOM cliquables, aperçu au
-  survol, mêmes panneau/recherche/filtres. Chargement instantané — le chunk
-  three.js n'est jamais téléchargé dans ce mode. Choix persisté en
-  `localStorage`.
+- **3D** : diorama **lisse** façon maquette (three.js + react-three-fiber) —
+  plus de cubes : relief continu (`relief.js`), végétation aux formes douces,
+  bâtiments aux arêtes arrondies sur socles ronds, ombres portées du soleil,
+  eau qui lit la profondeur du fond (lagon clair → bleu profond, écume animée
+  le long des rives, houle). Rotation / zoom, survol (halo + aperçu), clic
+  (zoom cinématique + panneau latéral), bascule **jour / nuit** (transition
+  douce type lever de soleil), brume au sol, lucioles, étoiles la nuit.
+- **2D** : **relief ombré** façon carte topographique, **générée
+  automatiquement depuis le même relief lissé que la 3D** (`terrain.js` et
+  `relief.js` sont sans three.js) : estompage lumière nord-ouest, courbes de
+  niveau, eau dégradée selon la profondeur avec liseré d'écume, vignette ;
+  marqueurs DOM cliquables, aperçu au survol, mêmes panneau/recherche/filtres.
+  Chargement instantané — le chunk three.js n'est jamais téléchargé dans ce
+  mode. Choix persisté en `localStorage`. Les éditeurs admin (pinceau, plateau
+  des zones) gardent la vue par cases (`paintWorld`), plus lisible pour
+  peindre.
 
 ## Stack
 
@@ -125,10 +131,14 @@ Trois façons, de la plus simple à la plus fine :
 - Champ optionnel `grid` (écrit par le pinceau) : `{ size, heights: [lignes
   hex 0..c], biomes: { palette, cells } }` — quand il est présent, il remplace
   la génération (`regions`/`rivers`/`lakes` sont ignorés).
-- Attention au winding : tout quad passe par `voxel.js#GeoBuffer.quad`, qui
-  émet les triangles en sens anti-horaire (les listes de coins sont décrites
-  en horaire) — inverser l'un sans l'autre fait disparaître les faces
-  (backface culling).
+- Les grilles restent en **cases** (hauteurs entières, un biome par case) :
+  c'est le modèle que le pinceau édite. `relief.js#reliefField` en tire un
+  champ continu (sur-échantillonné puis flouté, plateaux des zones aplanis
+  pour que les bâtiments y reposent) partagé par la 3D et la 2D ;
+  `reliefColors` fond les biomes, sable des rives, chemins et roche des
+  pentes. Le maillage du relief (`meshes.js#buildReliefGeometry`) émet ses
+  triangles en sens anti-horaire vu du dessus — l'inverser fait disparaître
+  le sol (backface culling).
 
 ## API
 
@@ -150,15 +160,16 @@ Trois façons, de la plus simple à la plus fine :
 |---|---|
 | `map/presets.js` | Biomes, ambiances jour/nuit, bâtiments, normalisation du terrain — **allowlists miroir de `server/routes/writing-admin.js`** |
 | `map/terrain.js` | Moteur de grilles (hauteurs, biomes, eau, routes, ponts, plages) — sans three.js, partagé 3D/2D |
-| `map/voxel.js` | Constructeurs de géométrie fusionnée (terrain, décor, blueprints) |
+| `map/relief.js` | Relief lissé + couleurs fondues, partagé 3D/2D (sans three.js) |
+| `map/meshes.js` | Géométries fusionnées : relief, texture des hauteurs (pour l'eau), végétation douce, blocs arrondis des bâtiments |
 | `map/blueprints.js` | Bâtiments = listes de boîtes (données) ; le set coréen reproduit les builds Minecraft fournis |
 | `map/buildings.jsx` | Rendu d'un blueprint (mesh solide + mesh émissif accent) |
-| `map/VoxelTerrain.jsx` | Meshes terrain/décor + eau animée (texture scintillante défilante) |
+| `map/SmoothTerrain.jsx` | Relief + végétation + eau à profondeur (shader greffé sur `MeshStandardMaterial`) |
 | `map/Scene.jsx` | Canvas, atmosphère jour/nuit, drag des zones sur le relief (point d'entrée lazy) |
 | `map/ZoneMarker.jsx` | Zone cliquable : socle, halo, pulse au clic, label + carte d'aperçu |
 | `map/CameraRig.jsx` | Intro caméra (sautée si `prefers-reduced-motion`) + recentrage sur sélection |
 | `map/effects.jsx` | Lucioles, brume au sol, arcs lumineux + pulses de routes |
-| `map/Map2D.jsx` | Vue 2D auto-générée (canvas pixelisé + marqueurs DOM) |
+| `map/Map2D.jsx` | Vue 2D auto-générée (`paintRelief` : relief ombré + marqueurs DOM ; `paintWorld` par cases pour l'admin) |
 | `map/WorldMap.jsx` | Wrapper public carte locale : modes 2D/3D, lazy-mount, recherche/filtres/sélection |
 | `map/WorldAtlas.jsx` | Carte-monde publique : pan/zoom canvas, marqueurs hiérarchisés, plongée cinématique vers les pages de lore, onglets multi-mondes |
 | `map/MapHud.jsx` | Recherche, filtres, bascules 2D/3D et jour/nuit, stats |

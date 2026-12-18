@@ -9,6 +9,22 @@ import { PhotoLightbox, protectProps, protectedImgStyle, Signature } from './sha
 const PANO_RATIO = 2;
 const isPano = (p) => p.w > 0 && p.h > 0 && p.w / p.h >= PANO_RATIO;
 
+// Chaque carte se révèle elle-même à l'entrée dans l'écran : la grille ne
+// dépend plus d'un observateur global posé par la page (sans lui, les photos
+// restaient à opacité 0 tout en restant cliquables).
+function useSelfReveal(ref) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    if (typeof IntersectionObserver === 'undefined') { el.classList.add('visible'); return undefined; }
+    const obs = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { el.classList.add('visible'); obs.disconnect(); }
+    }, { threshold: 0.01, rootMargin: '0px 0px -4% 0px' });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [ref]);
+}
+
 export function PhotoGrid({ items = [], t, acc }) {
   const [filter, setFilter] = useState('all');
   const [lightbox, setLightbox] = useState(-1);
@@ -41,21 +57,10 @@ export function PhotoGrid({ items = [], t, acc }) {
   return (
     <>
       {categories.length > 0 && (
-        <div className="reveal" style={{ display: 'flex', gap: 8, marginBottom: 44, flexWrap: 'wrap' }}>
+        <div className="bn-photo-filters" role="group" aria-label={t.photos.all}>
           {['all', ...categories].map((k) => (
-            <button type="button"
-              key={k}
-              onClick={() => setFilter(k)}
-              style={{
-                background: filter === k ? acc.hex : 'var(--filter-bg)',
-                color: filter === k ? '#08051a' : 'var(--text-faint)',
-                border: `1px solid ${filter === k ? acc.hex : 'var(--border)'}`,
-                borderRadius: 20, padding: '6px 18px', cursor: 'pointer',
-                fontFamily: "'Inter',sans-serif", fontSize: 13,
-                fontWeight: filter === k ? 700 : 400,
-                transition: 'all 0.2s', backdropFilter: 'blur(8px)',
-              }}
-            >
+            <button type="button" key={k} className="bn-photo-filter" aria-pressed={filter === k}
+              onClick={() => setFilter(k)}>
               {k === 'all' ? t.photos.all : k}
             </button>
           ))}
@@ -93,7 +98,12 @@ function PhotoCard({ p, acc, index, onOpen }) {
   const [hov, setHov] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const cardRef = useRef(null);
+  const wrapRef = useRef(null);
+  const imgRef = useRef(null);
   const rafRef = useRef(0);
+  useSelfReveal(wrapRef);
+  // Image déjà en cache : onLoad a pu passer avant l'attache du gestionnaire.
+  useEffect(() => { if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) setLoaded(true); }, []);
 
   // Gentle 3D tilt following the cursor — written straight to the DOM (no
   // re-render per mousemove) and skipped on touch devices.
@@ -119,7 +129,7 @@ function PhotoCard({ p, acc, index, onOpen }) {
   const ratio = p.w > 0 && p.h > 0 ? `${p.w} / ${p.h}` : undefined;
 
   return (
-    <div className="reveal photo-reveal" style={{ transitionDelay: `${(index % 9) * 0.06}s` }}>
+    <div ref={wrapRef} className="reveal photo-reveal" style={{ transitionDelay: `${(index % 3) * 0.07}s` }}>
       <div
         ref={cardRef}
         className="photo-card"
@@ -144,6 +154,7 @@ function PhotoCard({ p, acc, index, onOpen }) {
         }}
       >
         <img
+          ref={imgRef}
           src={p.url}
           alt={p.alt || ''}
           loading="lazy"

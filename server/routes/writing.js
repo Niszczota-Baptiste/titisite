@@ -236,15 +236,39 @@ ecritureRouter.get('/', (_req, res) => {
 });
 
 // Published direct children of an entry (or top-level when parentId is null),
-// each annotated with how many published children it has (a "container").
+// each annotated with how many published children it has (a "container"),
+// its chapter count, and its published descendants as a light tree — so the
+// site can link straight to « Livre 1 » inside a saga instead of making the
+// reader open every level. Two queries per call, whatever the depth.
 function publishedEntries(projectId, parentId) {
   const rows = parentId == null
     ? db.prepare('SELECT * FROM writing_works WHERE project_id = ? AND parent_id IS NULL AND is_published = 1 ORDER BY sort_order, id').all(projectId)
     : db.prepare('SELECT * FROM writing_works WHERE parent_id = ? AND is_published = 1 ORDER BY sort_order, id').all(parentId);
-  return rows.map((w) => ({
-    ...mapWorkCard(w),
-    childCount: db.prepare('SELECT COUNT(*) AS n FROM writing_works WHERE parent_id = ? AND is_published = 1').get(w.id).n,
-  }));
+  const all = db.prepare(`SELECT id, parent_id, slug, title, title_kr, type, subtitle, status, cover_image, content
+    FROM writing_works WHERE project_id = ? AND is_published = 1 ORDER BY sort_order, id`).all(projectId);
+  const chapters = new Map(db.prepare(`SELECT c.work_id AS id, COUNT(*) AS n FROM writing_chapters c
+    JOIN writing_works w ON w.id = c.work_id WHERE w.project_id = ? GROUP BY c.work_id`).all(projectId).map((r) => [r.id, r.n]));
+  const kids = new Map();
+  for (const w of all) {
+    if (w.parent_id == null) continue;
+    if (!kids.has(w.parent_id)) kids.set(w.parent_id, []);
+    kids.get(w.parent_id).push(w);
+  }
+  const light = (w, seen) => {
+    const next = new Set(seen).add(w.id);
+    const children = (kids.get(w.id) || []).filter((c) => !next.has(c.id));
+    return {
+      id: w.id, slug: w.slug, title: w.title, titleKr: w.title_kr, type: w.type || 'Livre',
+      subtitle: w.subtitle, status: w.status, coverImage: w.cover_image,
+      chapterCount: chapters.get(w.id) || 0, hasContent: !!(w.content && w.content.trim()),
+      childCount: children.length,
+      children: next.size > 6 ? [] : children.map((c) => light(c, next)),
+    };
+  };
+  return rows.map((w) => {
+    const tree = light({ ...w }, new Set());
+    return { ...mapWorkCard(w), childCount: tree.childCount, chapterCount: tree.chapterCount, children: tree.children };
+  });
 }
 
 // GET /api/ecriture/:project — project landing: top-level entries + characters + glossary
@@ -298,11 +322,19 @@ ecritureRouter.get('/:project/:work', (req, res) => {
     cur = a.parent_id;
   }
 
+  // Previous / next entry at the same level (« Livre 2 » after « Livre 1 »).
+  const siblings = w.parent_id == null
+    ? db.prepare('SELECT slug, title, type FROM writing_works WHERE project_id = ? AND parent_id IS NULL AND is_published = 1 ORDER BY sort_order, id').all(p.id)
+    : db.prepare('SELECT slug, title, type FROM writing_works WHERE parent_id = ? AND is_published = 1 ORDER BY sort_order, id').all(w.parent_id);
+  const at = siblings.findIndex((x) => x.slug === w.slug);
+
   const card = mapWorkCard(w);
   res.json({
     ...card,
     project: { slug: p.slug, title: p.title, accentColor: p.accent_color },
     trail,
+    prev: at > 0 ? siblings[at - 1] : null,
+    next: at >= 0 && at < siblings.length - 1 ? siblings[at + 1] : null,
     chapters,
     media,
     children: publishedEntries(p.id, w.id),

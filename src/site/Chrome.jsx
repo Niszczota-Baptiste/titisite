@@ -7,6 +7,7 @@
 // détail d'un projet) gardent la barre pleine largeur en permanence.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { flattenBooks } from '../components/writing/tree';
 import { decomposeHangul, scrambleLike } from './fx';
 import { Icon, SECTION_ICONS } from './Icon';
 import { PAGES, PAGE_ICONS, contactPage, sectionLabelKey, sectionPath } from './routes';
@@ -498,7 +499,8 @@ function buildResults(q, ctx) {
   const texts = [];
   worlds.forEach((w) => {
     if (has([w.title, w.titleKr, w.subtitle].concat(w.tags || []))) texts.push({ key: `w${w.slug}`, title: w.title, meta: t('worldLabel'), icon: 'feather', run: () => go(`/projets/ecriture/${w.slug}`) });
-    (w.entries || []).forEach((b) => {
+    // Les tomes d'une saga sont cherchables aussi (« livre 1 » mène droit au texte).
+    flattenBooks(w.entries, 3).forEach(({ entry: b }) => {
       if (nq && has([b.title, b.titleKr, b.subtitle, b.type])) texts.push({ key: `b${w.slug}/${b.slug}`, title: b.title, meta: w.title, icon: 'book', run: () => go(`/projets/ecriture/${w.slug}/${b.slug}`) });
     });
   });

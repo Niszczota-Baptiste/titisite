@@ -1,7 +1,8 @@
 import { mulberry32, normalizeTerrain } from './presets';
 
-// Voxel terrain builder — pure data in, grids out. No three.js here: the same
-// build feeds the 3D mesh (VoxelTerrain) and the 2D canvas map (Map2D), which
+// Terrain builder — pure data in, grids out (one height and one biome per
+// cell). No three.js here: relief.js smooths these grids into the continuous
+// surface shared by the 3D scene (SmoothTerrain) and the 2D map (Map2D), which
 // is how the 2D view stays an exact projection of the 3D world.
 //
 // The world can be generated (shape + regions/rivers/lakes…) or hand-painted:

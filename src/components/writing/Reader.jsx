@@ -153,6 +153,35 @@ export function Reader() {
   (work.media || []).forEach((m) => flatMedia.push(m));
   const mediaIndex = (id) => flatMedia.findIndex((m) => m.id === id);
 
+  // Une saga (sous-livres, pas de chapitres) montre ses tomes tout de suite,
+  // avant la carte et le texte d'ambiance : on ne fait pas défiler pour les
+  // trouver. Un livre qui a ses propres chapitres les garde en fin de page.
+  const childrenFirst = !!(work.children || []).length && !work.chapters.length;
+  const renderChildren = () => (
+    <section style={childrenFirst
+      ? { marginBottom: 48 }
+      : { marginTop: work.chapters.length || work.content ? 40 : 0, paddingTop: 28, borderTop: `1px solid rgba(${rgb},0.18)` }}>
+      <h2 style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 13, fontWeight: 700, color: `rgba(${rgb},0.85)`, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 18 }}>
+        {childrenFirst ? 'Livres' : 'Contient'}
+      </h2>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(220px,1fr))', gap: 12 }}>
+        {work.children.map((c) => (
+          <a key={c.id} href={`/projets/ecriture/${project}/${c.slug}`}
+            onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); goWriting(`/projets/ecriture/${project}/${c.slug}`); }}
+            style={{ display: 'block', textAlign: 'left', textDecoration: 'none', background: 'rgba(14,9,28,0.72)', border: `1px solid rgba(${rgb},0.2)`, borderRadius: 12, padding: '14px 16px', transition: 'all 0.2s' }}
+            onMouseEnter={(e) => { e.currentTarget.style.borderColor = `rgba(${rgb},0.55)`; e.currentTarget.style.transform = 'translateY(-2px)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.borderColor = `rgba(${rgb},0.2)`; e.currentTarget.style.transform = 'none'; }}>
+            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontFamily: "'Space Mono',monospace", fontSize: 9.5, color: `rgb(${rgb})`, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 4 }}>
+              <span>{c.type}</span>{c.chapterCount > 0 && <span style={{ opacity: 0.7 }}>{c.chapterCount} ch.</span>}
+            </span>
+            <span style={{ display: 'block', fontFamily: "'Georgia',serif", fontSize: 17, fontWeight: 700, color: '#ede8f8' }}>{c.title}</span>
+            {c.subtitle && <span style={{ display: 'block', fontFamily: "'Inter',sans-serif", fontSize: 12, color: 'rgba(180,170,200,0.65)', marginTop: 3 }}>{c.subtitle}</span>}
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+
   return (
     <ReaderShell>
       <AmbientEffect effect={work.ambientEffect} accent={acc} />
@@ -185,13 +214,13 @@ export function Reader() {
         {/* TOC */}
         {!mobile && (
           <aside style={{ position: 'sticky', top: 80, alignSelf: 'start', maxHeight: 'calc(100vh - 120px)', overflowY: 'auto' }}>
-            <Toc work={work} activeId={activeId} onGo={goTo} rgb={rgb} acc={acc} />
+            <Toc work={work} activeId={activeId} onGo={goTo} onOpen={(slug) => { setTocOpen(false); goWriting(`/projets/ecriture/${project}/${slug}`); }} rgb={rgb} acc={acc} />
           </aside>
         )}
         {mobile && tocOpen && (
           <div onClick={() => setTocOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(2,1,10,0.7)', backdropFilter: 'blur(6px)', display: 'flex', justifyContent: 'flex-end' }}>
             <div onClick={(e) => e.stopPropagation()} style={{ width: 280, maxWidth: '82vw', background: '#0b0620', borderLeft: `1px solid rgba(${rgb},0.25)`, padding: '20px 18px', overflowY: 'auto' }}>
-              <Toc work={work} activeId={activeId} onGo={goTo} rgb={rgb} acc={acc} />
+              <Toc work={work} activeId={activeId} onGo={goTo} onOpen={(slug) => { setTocOpen(false); goWriting(`/projets/ecriture/${project}/${slug}`); }} rgb={rgb} acc={acc} />
             </div>
           </div>
         )}
@@ -233,6 +262,8 @@ export function Reader() {
             </div>
           )}
 
+          {childrenFirst && renderChildren()}
+
           {work.map?.zones?.length > 0 && (
             <section style={{ marginBottom: 48 }}>
               <h2 style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 13, fontWeight: 700, color: `rgba(${rgb},0.85)`, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 18 }}>
@@ -269,24 +300,21 @@ export function Reader() {
             )}
           </div>
 
-          {!!(work.children || []).length && (
-            <section style={{ marginTop: work.chapters.length || work.content ? 40 : 0, paddingTop: 28, borderTop: `1px solid rgba(${rgb},0.18)` }}>
-              <h2 style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 13, fontWeight: 700, color: `rgba(${rgb},0.85)`, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 18 }}>
-                Contient
-              </h2>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(220px,1fr))', gap: 12 }}>
-                {work.children.map((c) => (
-                  <button type="button" key={c.id} onClick={() => goWriting(`/projets/ecriture/${project}/${c.slug}`)}
-                    style={{ textAlign: 'left', background: 'rgba(14,9,28,0.72)', border: `1px solid rgba(${rgb},0.2)`, borderRadius: 12, padding: '14px 16px', cursor: 'pointer', transition: 'all 0.2s' }}
-                    onMouseEnter={(e) => { e.currentTarget.style.borderColor = `rgba(${rgb},0.55)`; e.currentTarget.style.transform = 'translateY(-2px)'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = `rgba(${rgb},0.2)`; e.currentTarget.style.transform = 'none'; }}>
-                    <span style={{ display: 'block', fontFamily: "'Space Mono',monospace", fontSize: 9.5, color: `rgb(${rgb})`, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 4 }}>{c.type}</span>
-                    <span style={{ display: 'block', fontFamily: "'Georgia',serif", fontSize: 17, fontWeight: 700, color: '#ede8f8' }}>{c.title}</span>
-                    {c.subtitle && <span style={{ display: 'block', fontFamily: "'Inter',sans-serif", fontSize: 12, color: 'rgba(180,170,200,0.65)', marginTop: 3 }}>{c.subtitle}</span>}
-                  </button>
-                ))}
-              </div>
-            </section>
+          {!!(work.children || []).length && !childrenFirst && renderChildren()}
+
+          {(work.prev || work.next) && (
+            <nav aria-label="Livres voisins" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginTop: 40, paddingTop: 28, borderTop: `1px solid rgba(${rgb},0.18)` }}>
+              {[['prev', work.prev, 'Précédent'], ['next', work.next, 'Suivant']].map(([k, sib, label]) => (sib ? (
+                <a key={k} href={`/projets/ecriture/${project}/${sib.slug}`}
+                  onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); goWriting(`/projets/ecriture/${project}/${sib.slug}`); }}
+                  style={{ gridColumn: k === 'next' && !work.prev ? '-2 / -1' : undefined, textAlign: k === 'next' ? 'right' : 'left', display: 'block', background: 'rgba(14,9,28,0.72)', border: `1px solid rgba(${rgb},0.22)`, borderRadius: 14, padding: '16px 18px', textDecoration: 'none', transition: 'border-color 0.2s' }}
+                  onMouseEnter={(e) => { e.currentTarget.style.borderColor = `rgba(${rgb},0.6)`; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.borderColor = `rgba(${rgb},0.22)`; }}>
+                  <span style={{ display: 'block', fontFamily: "'Space Mono',monospace", fontSize: 10, color: `rgb(${rgb})`, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 6 }}>{label} · {sib.type || 'Livre'}</span>
+                  <span style={{ display: 'block', fontFamily: "'Georgia',serif", fontSize: 18, fontWeight: 700, color: '#ede8f8' }}>{k === 'prev' && '← '}{sib.title}{k === 'next' && ' →'}</span>
+                </a>
+              ) : <span key={k} aria-hidden="true" />))}
+            </nav>
           )}
 
           {!work.chapters.length && !work.content && !(work.children || []).length && (
@@ -352,7 +380,28 @@ export function MediaGrid({ media = [], rgb, onOpen }) {
   );
 }
 
-function Toc({ work, activeId, onGo, rgb, acc }) {
+function Toc({ work, activeId, onGo, onOpen, rgb, acc }) {
+  // Une saga n'a pas de chapitres : son sommaire, ce sont ses livres.
+  if (!work.chapters.length && (work.children || []).length) {
+    return (
+      <nav>
+        <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 10, color: 'rgba(180,170,200,0.5)', letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: 14 }}>
+          Livres
+        </p>
+        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {work.children.map((c) => (
+            <li key={c.id}>
+              <button type="button" onClick={() => onOpen(c.slug)}
+                style={{ display: 'block', width: '100%', textAlign: 'left', cursor: 'pointer', background: 'transparent', border: 'none', borderLeft: '2px solid transparent', padding: '7px 12px', borderRadius: '0 6px 6px 0', color: 'rgba(180,170,200,0.8)', fontFamily: "'Inter',sans-serif", fontSize: 13 }}>
+                <span style={{ display: 'block', fontSize: 10, opacity: 0.7, fontFamily: "'Space Mono',monospace", color: `rgb(${rgb})` }}>{c.type}</span>
+                <span>{c.title}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    );
+  }
   return (
     <nav>
       <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 10, color: 'rgba(180,170,200,0.5)', letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: 14 }}>

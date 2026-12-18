@@ -1,47 +1,38 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { api } from '../api/client';
-import { usePageMeta } from '../hooks/usePageMeta';
+import { useParams } from 'react-router-dom';
+import { api, trackEvent } from '../api/client';
+import { PhotoLightbox } from '../components/photos/shared';
 import { projects as defaultProjects } from '../data/projects';
-import {
-  PdpKeyframes,
-  WaveformDeco,
-  useReveal,
-} from '../components/project/detail/Ambient';
-import {
-  BrowserShot,
-  DetailCard,
-  MetricCard,
-  OtherCard,
-  SectionCmd,
-  TechBadge,
-} from '../components/project/detail/Parts';
+import { usePageMeta } from '../hooks/usePageMeta';
 import { SubHeader } from '../site/Chrome';
+import { Icon } from '../site/Icon';
+import { SiteLink } from '../site/sections/common';
 import { SiteFrame } from '../site/SiteFrame';
 import { useSite } from '../site/SiteContext';
+import { ACCENT } from '../site/strings';
 
-const TYPE_SHORT = { web: 'WEB', mobile: 'MOB', experimental: 'EXP' };
-const FALLBACK_TECH_COLORS = ['#c9a8e8', '#7eb8f7', '#9ad4ae', '#e8a87c', '#ff9a70', '#61dafb'];
-
-function buildTech(project) {
-  if (Array.isArray(project.tech) && project.tech.length > 0) {
-    return project.tech.filter((t) => t && t.name);
-  }
-  return (project.tags || []).map((name, i) => ({
-    name,
-    color: FALLBACK_TECH_COLORS[i % FALLBACK_TECH_COLORS.length],
-  }));
-}
-
-// Page d'un projet de développement, dans le cadre du site public
-// (barre « Ce que je crée › Développement › projet », pied de page, recherche).
-// Encore dessinée pour la nuit, d'où forceTheme.
+// Page d'un projet de développement, pensée comme une vitrine : ce que fait le
+// produit, ses chiffres, le besoin auquel il répond, ses écrans, puis l'appel
+// à me contacter. Dans le cadre du site public (barre, recherche, pied de
+// page) et dans ses deux thèmes.
 export default function ProjectDetailPage() {
   return (
-    <SiteFrame page="creations" forceTheme="night" mood="projects">
+    <SiteFrame page="creations" mood="projects">
       <ProjectDetail />
     </SiteFrame>
   );
+}
+
+const TYPE_KEY = { web: 'pdTypeWeb', mobile: 'pdTypeMobile', experimental: 'pdTypeExp' };
+const ACC = { hex: ACCENT.hex, rgb: ACCENT.rgb };
+
+function techList(project) {
+  if (Array.isArray(project.tech) && project.tech.length) return project.tech.filter((x) => x && x.name);
+  return (project.tags || []).map((name) => ({ name }));
+}
+
+function hostOf(url) {
+  try { return new URL(url).host.replace(/^www\./, ''); } catch { return ''; }
 }
 
 function DetailBar({ title }) {
@@ -51,35 +42,26 @@ function DetailBar({ title }) {
 
 function ProjectDetail() {
   const { id } = useParams();
-  const navigate = useNavigate();
-  const { lang } = useSite();
-
+  const { t, tx, lang } = useSite();
   const [project, setProject] = useState(null);
-  const [allProjects, setAllProjects] = useState([]);
+  const [all, setAll] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [shot, setShot] = useState(-1);
 
-  useReveal([id, loading]);
-  usePageMeta(
-    project ? project.title : null,
-    project ? (project.tagline || project.desc?.[lang] || project.desc?.fr || '') : null,
-  );
+  usePageMeta(project ? project.title : null, project ? (project.tagline || tx(project.desc) || '') : null);
 
   useEffect(() => {
     let cancelled = false;
-    api.list('projects')
-      .then((rows) => {
-        if (cancelled) return;
-        const items = rows?.length ? rows : defaultProjects;
-        setAllProjects(items);
-        setProject(items.find((p) => String(p.id) === String(id)) ?? null);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setAllProjects(defaultProjects);
-        setProject(defaultProjects.find((p) => String(p.id) === String(id)) ?? null);
-        setLoading(false);
-      });
+    window.scrollTo(0, 0);
+    setShot(-1);
+    const pick = (rows) => {
+      if (cancelled) return;
+      const items = rows?.length ? rows : defaultProjects;
+      setAll(items);
+      setProject(items.find((p) => String(p.id) === String(id)) ?? null);
+      setLoading(false);
+    };
+    api.list('projects').then(pick, () => pick(defaultProjects));
     return () => { cancelled = true; };
   }, [id]);
 
@@ -87,319 +69,262 @@ function ProjectDetail() {
     return (
       <>
         <DetailBar title="…" />
-        <div style={{
-          minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontFamily: 'var(--font-mono)', color: 'var(--text-3)', fontSize: 13,
-        }}>Chargement…</div>
+        <p className="bn-muted bn-center" style={{ padding: '22vh 0' }}>{t('loading')}</p>
       </>
     );
   }
-
   if (!project) {
     return (
       <>
         <DetailBar title="404" />
-        <div style={{
-          minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center',
-          justifyContent: 'center', gap: 20,
-        }}>
-          <p style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-3)', fontSize: 14 }}>
-            404 — projet introuvable
-          </p>
-          <button type="button" className="bn-btn bn-btn--ghost bn-btn--sm" onClick={() => navigate('/creations/projects')}>← Tous les projets</button>
+        <div className="bn-pd-404">
+          <p>{t('pdNotFound')}</p>
+          <SiteLink to="/creations/projects" className="bn-btn bn-btn--ghost bn-btn--sm">{t('pdBack')}</SiteLink>
         </div>
       </>
     );
   }
 
-  const slug = (project.title || '').toLowerCase().replace(/\s+/g, '-');
-  const typeShort = TYPE_SHORT[project.type] || (project.type || '').toUpperCase().slice(0, 3);
-  const desc = project.desc?.[lang] || project.desc?.fr || '';
-  const problem = project.problem?.[lang] || project.problem?.fr || '';
-  const solution = project.solution?.[lang] || project.solution?.fr || '';
-  const impact = project.impact?.[lang] || project.impact?.fr || '';
-  const tech = buildTech(project);
-  const metrics = (project.metrics || []).filter((m) => m && (m.value || m.label));
-  const screenshots = (project.screenshots || []).filter(Boolean);
-  const heroImage = project.pageImageUrl || screenshots[0] || '';
-  const others = allProjects.filter((p) => String(p.id) !== String(id)).slice(0, 4);
+  const p = project;
+  const pick = (v) => (v && typeof v === 'object' ? (v[lang] || v.fr || '') : (v || ''));
+  const desc = pick(p.desc);
+  const lead = p.tagline || desc;
+  const story = [
+    ['pdNeed', pick(p.problem)],
+    ['pdSolution', pick(p.solution)],
+    ['pdResult', pick(p.impact)],
+  ].filter(([, v]) => v);
+  const tech = techList(p);
+  const metrics = (p.metrics || []).filter((m) => m && (m.value || m.label));
+  const highlights = (p.highlights || []).map((h) => (typeof h === 'string' ? h : pick(h))).filter((h) => h && h.trim());
+  const screens = (p.screenshots || []).filter(Boolean);
+  const mobile = p.type === 'mobile';
+  const demoUrl = p.demoMode !== 'internal' && p.demoUrl ? p.demoUrl : '';
+  const links = (p.links || []).filter((l) => l && l.url && l.label && l.label.trim());
+  const others = all.filter((x) => String(x.id) !== String(id)).slice(0, 3);
+  const facts = [
+    [t('pdPlatform'), TYPE_KEY[p.type] ? t(TYPE_KEY[p.type]) : p.type],
+    [t('pdYear'), p.year],
+    [t('pdStatus'), p.status || (p.wip ? t('wip') : '')],
+  ].filter(([, v]) => v);
+
+  // Boutons de sortie : démo, code source, liens libres.
+  const actions = () => (
+    <>
+      {demoUrl && (
+        <a className="bn-btn bn-btn--accent" href={demoUrl} target="_blank" rel="noopener noreferrer"
+          onClick={() => trackEvent('link_click', `demo:${p.title}`)}>
+          {t('pdDemo')}<Icon name="external" size={15} />
+        </a>
+      )}
+      {p.codeUrl && (
+        <a className="bn-btn bn-btn--ghost" href={p.codeUrl} target="_blank" rel="noopener noreferrer"
+          onClick={() => trackEvent('link_click', `code:${p.title}`)}>
+          <Icon name="code" size={15} />{t('pdCode')}
+        </a>
+      )}
+      {links.map((l) => (
+        <a key={l.url} className="bn-btn bn-btn--ghost" href={l.url} target="_blank" rel="noopener noreferrer">
+          {l.label}<Icon name="external" size={14} />
+        </a>
+      ))}
+    </>
+  );
 
   return (
-    <div style={{ position: 'relative', color: '#ede8f8', fontFamily: "'Inter',sans-serif" }}>
-      <PdpKeyframes />
-
-      <div style={{ position: 'relative', zIndex: 1 }}>
-        <DetailBar title={project.title} />
-
+    <>
+      <DetailBar title={p.title} />
+      <article className="bn-pd" aria-labelledby="pd-title">
         {/* ── Hero ── */}
-        <section style={{
-          padding: 'clamp(48px,8vh,88px) clamp(16px,6vw,88px) 64px',
-          maxWidth: 1280, margin: '0 auto',
-        }}>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))',
-            gap: 64, alignItems: 'center',
-          }}>
-            <div style={{ animation: 'pdpFadeUp 0.7s ease both' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20 }}>
-                <span style={{
-                  background: 'rgba(201,168,232,0.08)',
-                  border: '1px solid rgba(201,168,232,0.25)',
-                  color: '#c9a8e8',
-                  fontFamily: "'Space Mono',monospace",
-                  fontSize: 10, fontWeight: 800, letterSpacing: '1.5px',
-                  padding: '3px 10px', borderRadius: 4,
-                }}>[{typeShort}]</span>
-                <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 11, color: '#4a3860' }}>
-                  {(project.type || '').toLowerCase()}
-                </span>
-                {project.wip && (
-                  <span style={{
-                    fontFamily: "'Space Mono',monospace",
-                    fontSize: 10, color: '#e8a87c',
-                    border: '1px solid rgba(232,168,124,0.3)',
-                    padding: '2px 8px', borderRadius: 4,
-                  }}>WIP</span>
-                )}
-              </div>
-
-              <h1 style={{
-                fontFamily: "'Space Grotesk',sans-serif",
-                fontSize: 'clamp(36px,5.5vw,72px)', fontWeight: 800,
-                color: '#ede8f8', letterSpacing: '-2px', lineHeight: 1.05, marginBottom: 20,
-              }}>{project.title}</h1>
-
-              {(project.tagline || desc) && (
-                <p style={{
-                  fontSize: 15, color: '#7a6888', lineHeight: 1.8,
-                  marginBottom: 28, maxWidth: 480,
-                }}>{project.tagline || desc}</p>
+        <header className="bn-pd-hero bn-wrap">
+          <div className="bn-pd-intro">
+            <p className="bn-pd-eyebrow">
+              <span className="bn-pd-type"><Icon name={mobile ? 'phone' : 'code'} size={14} />{TYPE_KEY[p.type] ? t(TYPE_KEY[p.type]) : p.type}</span>
+              {p.wip && <span className="bn-badge bn-badge--wip">{t('wip')}</span>}
+              {p.status && !p.wip && <span className="bn-badge bn-badge--soft">{p.status}</span>}
+            </p>
+            <h1 id="pd-title" className="bn-pd-title">{p.title}</h1>
+            {lead && <p className="bn-pd-lead">{lead}</p>}
+            <div className="bn-pd-actions">
+              {actions()}
+              {!demoUrl && !p.codeUrl && !links.length && (
+                <SiteLink to="/contact" className="bn-btn bn-btn--accent">{t('pdCtaBtn')}<Icon name="arrow" size={15} /></SiteLink>
               )}
-
-              <div style={{ display: 'flex', gap: 16, marginBottom: 28, flexWrap: 'wrap' }}>
-                {[
-                  { label: 'Année', value: project.year },
-                  { label: 'Statut', value: project.status },
-                  { label: 'Type', value: project.type },
-                ].filter((m) => m.value).map((m) => (
-                  <div key={m.label}>
-                    <p style={{
-                      fontFamily: "'Space Mono',monospace", fontSize: 9,
-                      color: '#4a3860', letterSpacing: '1.2px',
-                      textTransform: 'uppercase', marginBottom: 4,
-                    }}>{m.label}</p>
-                    <p style={{
-                      fontFamily: "'Space Grotesk',sans-serif",
-                      fontSize: 13, fontWeight: 600, color: '#c9a8e8',
-                    }}>{m.value}</p>
-                  </div>
-                ))}
-              </div>
-
-              {tech.length > 0 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 28 }}>
-                  {tech.map((t) => <TechBadge key={t.name} tech={t} />)}
-                </div>
-              )}
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, paddingTop: 4 }}>
-                <WaveformDeco playing color="#c9a8e8" />
-                <span style={{
-                  fontFamily: "'Space Mono',monospace", fontSize: 10,
-                  color: '#4a3860', letterSpacing: '1px', whiteSpace: 'nowrap',
-                }}>ambient · en cours</span>
-              </div>
             </div>
+            {facts.length > 0 && (
+              <dl className="bn-pd-facts">
+                {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+              </dl>
+            )}
+          </div>
+          <Showcase project={p} screens={screens} demoUrl={demoUrl} onOpen={screens.length ? () => setShot(0) : null} />
+        </header>
 
-            <div style={{ animation: 'pdpFadeUp 0.7s ease 0.2s both' }}>
-              <BrowserShot slug={slug} imageUrl={heroImage} alt={project.title} />
+        {/* ── Chiffres clés ── */}
+        {metrics.length > 0 && (
+          <section className="bn-wrap bn-pd-sec" aria-label={t('pdFigures')}>
+            <ul className="bn-pd-metrics">
+              {metrics.map((m, i) => (
+                <li key={`${m.label}-${i}`} style={m.color ? { '--mc': m.color } : undefined}>
+                  <span className="bn-pd-metric-v">{m.value}</span>
+                  <span className="bn-pd-metric-l">{m.label}</span>
+                  {m.sub && <span className="bn-pd-metric-s">{m.sub}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* ── Présentation + points forts ── */}
+        {((p.tagline && desc) || highlights.length > 0) && (
+          <section className="bn-wrap bn-pd-sec bn-pd-split" aria-labelledby="pd-overview">
+            <div>
+              <p className="bn-kicker">{t('pdOverview')}</p>
+              <h2 id="pd-overview" className="bn-pd-h2">{p.title}</h2>
+              {p.tagline && desc && <p className="bn-pd-text">{desc}</p>}
+            </div>
+            {highlights.length > 0 && (
+              <div>
+                <p className="bn-kicker">{t('pdHighlights')}</p>
+                <ul className="bn-pd-checks">
+                  {highlights.map((h) => <li key={h}><span aria-hidden="true"><Icon name="check" size={14} /></span>{h}</li>)}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ── Du besoin au résultat ── */}
+        {story.length > 0 && (
+          <section className="bn-wrap bn-pd-sec" aria-labelledby="pd-story">
+            <p className="bn-kicker">{t('pdStory')}</p>
+            <h2 id="pd-story" className="sr-only">{t('pdStory')}</h2>
+            <ol className="bn-pd-story">
+              {story.map(([k, v], i) => (
+                <li key={k}>
+                  <span className="bn-pd-step">{String(i + 1).padStart(2, '0')}</span>
+                  <h3>{t(k)}</h3>
+                  <p>{v}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
+        {/* ── Écrans ── */}
+        {screens.length > 0 && (
+          <section className="bn-wrap bn-pd-sec" aria-labelledby="pd-gallery">
+            <p className="bn-kicker">{t('pdGallery')}</p>
+            <h2 id="pd-gallery" className="sr-only">{t('pdGallery')}</h2>
+            <div className={`bn-pd-gallery${mobile ? ' is-mobile' : ''}`}>
+              {screens.map((url, i) => (
+                <button key={url} type="button" className="bn-pd-screen" onClick={() => setShot(i)} aria-label={`${t('pdOpenShot')} ${i + 1}`}>
+                  <img src={url} alt="" loading="lazy" decoding="async" />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ── Technologies ── */}
+        {tech.length > 0 && (
+          <section className="bn-wrap bn-pd-sec" aria-labelledby="pd-stack">
+            <p className="bn-kicker" id="pd-stack">{t('pdStack')}</p>
+            <ul className="bn-pd-stack">
+              {tech.map((x) => (
+                <li key={x.name}><span style={x.color ? { background: x.color } : undefined} aria-hidden="true" />{x.name}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* ── Appel à l'action ── */}
+        <section className="bn-wrap bn-pd-sec">
+          <div className="bn-pd-cta glass">
+            <div>
+              <h2 className="bn-pd-cta-t">{t('pdCtaTitle')}</h2>
+              <p className="bn-pd-cta-p">{t('pdCtaText')}</p>
+            </div>
+            <div className="bn-pd-actions">
+              <SiteLink to="/contact" className="bn-btn bn-btn--solid">{t('pdCtaBtn')}<Icon name="arrow" size={15} /></SiteLink>
+              {actions()}
             </div>
           </div>
         </section>
 
-        {/* ── Metrics ── */}
-        {metrics.length > 0 && (
-          <section style={{ padding: '0 clamp(16px,6vw,88px) 80px', maxWidth: 1280, margin: '0 auto' }}>
-            <SectionCmd cmd="metrics.json" title="## Métriques" trackNum="00" />
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill,minmax(180px,1fr))',
-              gap: 14,
-            }}>
-              {metrics.map((m, i) => (
-                <MetricCard key={`${m.label}-${i}`} metric={m} delay={i * 0.08} />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* ── Overview ── */}
-        {desc && (
-          <section style={{ padding: '0 clamp(16px,6vw,88px) 80px', maxWidth: 1280, margin: '0 auto' }}>
-            <SectionCmd cmd="overview.md" title="## Vue d'ensemble" trackNum="01" />
-            <p className="pdp-reveal" style={{
-              fontFamily: "'Inter',sans-serif", fontSize: 16,
-              color: '#8a7898', lineHeight: 1.9, maxWidth: 760,
-              paddingLeft: 20, borderLeft: '2px solid rgba(201,168,232,0.2)',
-              whiteSpace: 'pre-wrap',
-            }}>{desc}</p>
-          </section>
-        )}
-
-        {/* ── Details ── */}
-        {(problem || solution || impact) && (
-          <section style={{ padding: '0 clamp(16px,6vw,88px) 80px', maxWidth: 1280, margin: '0 auto' }}>
-            <SectionCmd cmd="details.md" title="## Détails" trackNum="02" />
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))',
-              gap: 16,
-            }}>
-              {problem && <DetailCard label="Problème" icon="🔍" color="#ff7070" text={problem} delay={0} />}
-              {solution && <DetailCard label="Solution" icon="⚡" color="#c9a8e8" text={solution} delay={0.1} />}
-              {impact && <DetailCard label="Impact" icon="📈" color="#9ad4ae" text={impact} delay={0.2} />}
-            </div>
-          </section>
-        )}
-
-        {/* ── Tech Stack ── */}
-        {tech.length > 0 && (
-          <section style={{ padding: '0 clamp(16px,6vw,88px) 80px', maxWidth: 1280, margin: '0 auto' }}>
-            <SectionCmd cmd="stack.json" title="## Stack technique" trackNum="03" />
-            <div className="pdp-reveal" style={{
-              background: 'rgba(10,6,22,0.8)',
-              border: '1px solid rgba(80,50,130,0.22)',
-              borderRadius: 16, padding: '28px 32px', backdropFilter: 'blur(12px)',
-            }}>
-              <div style={{
-                fontFamily: "'Space Mono',monospace", fontSize: 13,
-                lineHeight: 2.2, marginBottom: 24,
-              }}>
-                <span style={{ color: '#2a1e40' }}>{'{'}</span><br />
-                {tech.map((t, i) => (
-                  <div key={t.name} style={{
-                    paddingLeft: 24,
-                    animation: `pdpSlideIn 0.3s ease ${0.1 + i * 0.08}s both`,
-                  }}>
-                    <span style={{ color: '#9ad4ae' }}>"{t.name}"</span>
-                    <span style={{ color: '#4a3860' }}>: </span>
-                    <span style={{ color: '#e8a87c' }}>"latest"</span>
-                    {i < tech.length - 1 && <span style={{ color: '#4a3860' }}>,</span>}
-                  </div>
-                ))}
-                <span style={{ color: '#2a1e40' }}>{'}'}</span>
-              </div>
-              <div style={{
-                display: 'flex', flexWrap: 'wrap', gap: 8,
-                borderTop: '1px solid rgba(60,40,100,0.2)', paddingTop: 20,
-              }}>
-                {tech.map((t) => <TechBadge key={t.name} tech={t} />)}
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* ── Screenshots ── */}
-        {screenshots.length > 0 && (
-          <section style={{ padding: '0 clamp(16px,6vw,88px) 80px', maxWidth: 1280, margin: '0 auto' }}>
-            <SectionCmd cmd="screenshots" title="## Screenshots" trackNum="04" />
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: `repeat(auto-fill,minmax(${project.type === 'mobile' ? '220px' : '320px'},1fr))`,
-              gap: 14,
-            }}>
-              {screenshots.map((url, i) => (
-                <div key={i} className="pdp-reveal" style={{
-                  transitionDelay: `${i * 0.1}s`,
-                  border: '1px solid rgba(80,50,130,0.25)',
-                  borderRadius: 14, overflow: 'hidden',
-                  background: 'rgba(12,8,24,0.8)',
-                  aspectRatio: project.type === 'mobile' ? '9/16' : '16/9',
-                  position: 'relative', transition: 'all 0.3s',
-                }}>
-                  <img
-                    src={url}
-                    alt={`${project.title} / screen ${String(i + 1).padStart(2, '0')}`}
-                    loading="lazy"
-                    decoding="async"
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                  />
-                  <div style={{
-                    position: 'absolute', inset: 0,
-                    background: 'repeating-linear-gradient(0deg,rgba(0,0,0,0.03) 0px,rgba(0,0,0,0.03) 1px,transparent 1px,transparent 3px)',
-                    pointerEvents: 'none',
-                  }} />
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* ── Action links ── */}
-        {(() => {
-          const validLinks = (project.links || []).filter((l) => l && l.url && l.label && l.label.trim());
-          const hasDemo = project.demoMode === 'external' && project.demoUrl;
-          const hasCode = !!project.codeUrl;
-          if (!hasDemo && !hasCode && validLinks.length === 0) return null;
-          return (
-            <section style={{ padding: '0 clamp(16px,6vw,88px) 80px', maxWidth: 1280, margin: '0 auto' }}>
-              <div style={{
-                borderTop: '1px solid rgba(60,40,100,0.15)', paddingTop: 32,
-                display: 'flex', gap: 12, flexWrap: 'wrap',
-              }}>
-                {hasDemo && (
-                  <a href={project.demoUrl} target="_blank" rel="noopener noreferrer" style={actionLink(true)}>↗ Voir la démo</a>
-                )}
-                {hasCode && (
-                  <a href={project.codeUrl} target="_blank" rel="noopener noreferrer" style={actionLink(false)}>Code source →</a>
-                )}
-                {validLinks.map((l) => (
-                  <a key={l.label} href={l.url} target="_blank" rel="noopener noreferrer" style={actionLink(false)}>
-                    {l.label} →
-                  </a>
-                ))}
-              </div>
-            </section>
-          );
-        })()}
-
-        {/* ── Other projects ── */}
+        {/* ── Autres projets ── */}
         {others.length > 0 && (
-          <section style={{ padding: '0 clamp(16px,6vw,88px) 100px', maxWidth: 1280, margin: '0 auto' }}>
-            <SectionCmd cmd="autres projets" title="## Autres projets" trackNum="05" />
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))',
-              gap: 14,
-            }}>
-              {others.map((p) => (
-                <div key={p.id} className="pdp-reveal">
-                  <OtherCard p={p} lang={lang} onOpen={() => navigate(`/projects/${p.id}`)} />
-                </div>
-              ))}
+          <section className="bn-wrap bn-pd-sec" aria-labelledby="pd-others">
+            <div className="bn-pd-others-h">
+              <h2 id="pd-others" className="bn-pd-h2">{t('pdOthers')}</h2>
+              <SiteLink to="/creations/projects" className="bn-textlink">{t('pdBack')}<Icon name="arrow" size={14} /></SiteLink>
             </div>
+            <ul className="bn-pd-others">
+              {others.map((o) => (
+                <li key={o.id}>
+                  <SiteLink to={`/projects/${o.id}`} className="bn-pd-other">
+                    <span className="bn-pd-other-k">{TYPE_KEY[o.type] ? t(TYPE_KEY[o.type]) : o.type}</span>
+                    <span className="bn-pd-other-t">{o.title}</span>
+                    <span className="bn-pd-other-d">{o.tagline || pick(o.desc)}</span>
+                    <Icon name="arrow" size={16} className="bn-pd-other-go" />
+                  </SiteLink>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
+      </article>
 
-        <p style={{ padding: '0 clamp(16px,6vw,88px) 40px', maxWidth: 1280, margin: '0 auto' }}>
-          <a href="/creations/projects" className="bn-textlink" onClick={(e) => { e.preventDefault(); navigate('/creations/projects'); }}>
-            ← Tous les projets
-          </a>
-        </p>
-      </div>
-    </div>
+      {shot >= 0 && screens[shot] && (
+        <PhotoLightbox
+          photos={screens.map((url, i) => ({ url, alt: `${p.title} — ${i + 1}` }))}
+          index={shot}
+          setIndex={setShot}
+          onClose={() => setShot(-1)}
+          acc={ACC}
+        />
+      )}
+    </>
   );
 }
 
-function actionLink(primary) {
-  return {
-    display: 'inline-flex', alignItems: 'center', gap: 8,
-    background: primary ? 'rgba(201,168,232,0.12)' : 'rgba(14,9,28,0.72)',
-    color: primary ? '#c9a8e8' : '#7a6888',
-    border: `1px solid ${primary ? 'rgba(201,168,232,0.35)' : 'rgba(80,50,130,0.28)'}`,
-    borderRadius: 10, padding: '10px 22px',
-    fontSize: 13.5, fontWeight: 600,
-    fontFamily: "'Inter',sans-serif", textDecoration: 'none',
-  };
+// L'aperçu du produit : l'image « hero » dans une fenêtre, sinon la première
+// capture dans un téléphone (projet mobile) ou un navigateur, sinon une
+// vignette au nom du projet.
+function Showcase({ project, screens, demoUrl, onOpen }) {
+  const hero = project.pageImageUrl || '';
+  const first = screens[0] || '';
+  const phone = !hero && first && project.type === 'mobile';
+  const img = hero || first;
+  const host = hostOf(demoUrl);
+  const Wrap = onOpen ? 'button' : 'div';
+  const wrapProps = onOpen ? { type: 'button', onClick: onOpen, 'aria-label': project.title } : {};
+
+  if (phone) {
+    return (
+      <div className="bn-pd-show">
+        <Wrap className="bn-pd-phone" {...wrapProps}>
+          <img src={img} alt="" decoding="async" />
+        </Wrap>
+      </div>
+    );
+  }
+  return (
+    <div className="bn-pd-show">
+      <Wrap className="bn-pd-window" {...wrapProps}>
+        <span className="bn-pd-window-bar" aria-hidden="true">
+          <i /><i /><i />
+          {host && <span className="bn-pd-window-url"><Icon name="lock" size={11} />{host}</span>}
+        </span>
+        <span className="bn-pd-window-screen">
+          {img ? <img src={img} alt="" decoding="async" /> : (
+            <span className="bn-pd-ph" aria-hidden="true">
+              <span className="bn-pd-ph-mark">{(project.title || '?').slice(0, 1)}</span>
+              <span className="bn-pd-ph-t">{project.title}</span>
+            </span>
+          )}
+        </span>
+      </Wrap>
+    </div>
+  );
 }

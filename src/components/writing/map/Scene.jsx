@@ -4,7 +4,7 @@ import { OrbitControls, Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import { AMBIANCES } from './presets';
 import { buildWorld } from './terrain';
-import { VoxelTerrain } from './VoxelTerrain';
+import { SmoothTerrain } from './SmoothTerrain';
 import { ZoneMarker } from './ZoneMarker';
 import { CameraRig, HOME_POS } from './CameraRig';
 import { Connections, Fireflies, GroundFog } from './effects';
@@ -24,7 +24,7 @@ const clampToWorld = (x, z, radius) => {
 
 // Smoothly drives sky, fog and lights toward the active ambiance so the
 // day/night toggle feels like a sunrise, not a switch.
-function Atmosphere({ ambiance, scale = 1 }) {
+function Atmosphere({ ambiance, scale = 1, quality }) {
   const { scene } = useThree();
   const sun = useRef();
   const hemi = useRef();
@@ -54,9 +54,22 @@ function Atmosphere({ ambiance, scale = 1 }) {
   return (
     <>
       <hemisphereLight ref={hemi} args={['#b8c4e8', '#1a1426', 0.5]} />
-      <directionalLight ref={sun} position={[18, 28, 10]} intensity={1} color={ambiance.sun} />
-      {/* Camera-side fill so south/east block faces stay readable at night */}
-      <directionalLight position={[24, 14, 30]} intensity={1.1} color="#9fa8d8" />
+      {/* Soleil : seule lumière qui porte des ombres (arbres, bâtiments, reliefs). */}
+      <directionalLight
+        ref={sun} position={[18 * scale, 28 * scale, 10 * scale]} intensity={1} color={ambiance.sun}
+        castShadow
+        shadow-mapSize={quality === 'low' ? [1024, 1024] : [2048, 2048]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.04}
+        shadow-camera-left={-36 * scale}
+        shadow-camera-right={36 * scale}
+        shadow-camera-top={36 * scale}
+        shadow-camera-bottom={-36 * scale}
+        shadow-camera-near={1}
+        shadow-camera-far={110 * scale}
+      />
+      {/* Contre-jour côté caméra : les versants sud/est restent lisibles la nuit */}
+      <directionalLight position={[24, 14, 30]} intensity={0.9} color="#9fa8d8" />
     </>
   );
 }
@@ -102,13 +115,13 @@ function SceneContent({
 
   return (
     <>
-      <Atmosphere ambiance={ambiance} scale={world.grid / 48} />
+      <Atmosphere ambiance={ambiance} scale={world.grid / 48} quality={quality} />
       <pointLight position={[0, 16, 0]} intensity={dayMode ? 10 : 60} distance={70} color={accent} />
 
       {ambiance.stars && (
         <Stars radius={120} depth={40} count={quality === 'low' ? 700 : 1800} factor={3.2} fade speed={0.6} />
       )}
-      <VoxelTerrain
+      <SmoothTerrain
         world={world}
         zones={zones}
         quality={quality}
@@ -171,6 +184,7 @@ export default function MapScene(props) {
     <Canvas
       dpr={props.quality === 'low' ? [1, 1.5] : [1, 2]}
       camera={{ position: HOME_POS.toArray(), fov: 38 }}
+      shadows
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       style={{ touchAction: 'none' }}
       onPointerMissed={() => props.onSelect?.(null)}

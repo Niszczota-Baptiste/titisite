@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMobile } from '../../../hooks/useIsMobile';
 import { hexToRgb } from '../tokens';
-import { paintWorld } from './Map2D';
+import { paintRelief } from './Map2D';
+import { waterTints } from './relief';
 import { zoneMatches } from './MapHud';
 import { MARKER_BY_KEY } from './presets';
 import { buildWorld } from './terrain';
@@ -64,13 +65,17 @@ export function WorldMapViewer({ worldmap, accent, characters, glossary, onNavig
     return new Set(zones.filter((z) => !zoneMatches(z, search, '')).map((z) => z.id));
   }, [zones, search]);
 
-  // The terrain is painted once on an offscreen canvas (1 px/cell on big
-  // worlds), then every frame is just one scaled drawImage.
+  // The terrain is painted once on an offscreen canvas (shaded relief, see
+  // paintRelief), then every frame is just one smoothed, scaled drawImage.
   const offscreen = useMemo(() => {
     const off = document.createElement('canvas');
-    paintWorld(off, world, accent, { px: world.grid > 160 ? 1 : 4, zones });
+    paintRelief(off, world, accent, { px: world.grid > 160 ? 1 : 4, zones });
     return off;
   }, [world, accent, zones]);
+  const sea = useMemo(() => {
+    const [r, g, b] = waterTints(world.terrain.waterColor || '#2a6a95').deep;
+    return `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`;
+  }, [world]);
 
   const draw = useCallback(() => {
     const el = viewport.current;
@@ -81,16 +86,17 @@ export function WorldMapViewer({ worldmap, accent, characters, glossary, onNavig
     const H = box.clientHeight;
     if (el.width !== W || el.height !== H) { el.width = W; el.height = H; }
     const ctx = el.getContext('2d');
-    ctx.fillStyle = '#0a1420';
+    ctx.fillStyle = sea;
     ctx.fillRect(0, 0, W, H);
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     const { cx, cz, k } = view;
     const G = world.grid;
     // world cell (i,j) → screen: (i - G/2 - cx) * k + W/2
     const sx = (W / 2) - (cx + G / 2) * k;
     const sy = (H / 2) - (cz + G / 2) * k;
     ctx.drawImage(off, sx, sy, G * k, G * k);
-  }, [view, world, offscreen]);
+  }, [view, world, offscreen, sea]);
 
   useEffect(() => { draw(); }, [draw]);
   useEffect(() => {

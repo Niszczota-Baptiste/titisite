@@ -145,7 +145,10 @@ Single-process Node app:
   **scoped by `project_id`** (unique to a project); `writing_media` reuses the
   `/api/images` pipeline (stores the UUID filename, never a path). Public read:
   `/api/ecriture` (projects), `/api/ecriture/:project` (books + characters +
-  glossary), `/api/ecriture/:project/:work` (reader), `/api/ecriture/:project/
+  glossary; each book carries `chapterCount` and its nested `children` so the
+  site links straight to a saga's volumes — helpers in
+  `src/components/writing/tree.js`), `/api/ecriture/:project/:work` (reader,
+  with `prev`/`next` sibling books), `/api/ecriture/:project/
   personnages/:slug`. Admin CRUD under `/api/writing/*` (`server/routes/
   writing.js` + `writing-admin.js`). Reading mode at
   `/projets/ecriture/:project/:work` streams the **full** audio file (the 30s cap
@@ -156,9 +159,12 @@ Single-process Node app:
   `dangerouslySetInnerHTML`, no markdown dependency). Maps are two-level
   (`src/components/writing/map/`, see `docs/carte-3d.md`): **worldmaps**
   (`writing_worldmaps`, giant pannable 2D atlases with tiered POI markers,
-  Minecraft-style biomes, on the project page) and **local voxel maps** per
+  Minecraft-style biomes, on the project page) and **local maps** per
   work (`writing_works.map_biome`/`map_terrain`, three.js lazy-loaded 3D +
-  auto-generated 2D, on the reader page). `writing_map_zones` rows are scoped
+  auto-generated 2D, on the reader page). The grids stay per-cell (what the
+  brush edits); `map/relief.js` smooths them into ONE continuous relief shared
+  by the smooth 3D (`SmoothTerrain`, `meshes.js`) and the shaded-relief 2D
+  (`Map2D#paintRelief`) — admin editors keep the per-cell `paintWorld`. `writing_map_zones` rows are scoped
   by `worldmap_id` or `work_id` and either link an existing
   work/character/glossary term (content resolved at read time) or are
   free-form.

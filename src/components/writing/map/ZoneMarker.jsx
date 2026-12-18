@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Building, BUILDING_HEIGHT } from './buildings';
 import { hexToRgb } from '../tokens';
 
-// One clickable zone: its voxel building on a stone platform, a hover halo,
+// One clickable zone: its building on a round stone dais, a hover halo,
 // a click pulse and the floating label / quick-preview card (drei Html → real
 // DOM, so the preview inherits the site's typography).
 
@@ -54,10 +54,18 @@ export function ZoneMarker({
           onSelect(zone.id);
         }}
       >
-        {/* Voxel stone platform under the building */}
-        <mesh position={[0, 0.12, 0]}>
-          <boxGeometry args={[3.6, 0.26, 3]} />
-          <meshStandardMaterial color={selected ? accent : '#6f6a78'} flatShading transparent opacity={selected ? 0.6 : 1} />
+        {/* Socle de pierre rond sous le bâtiment, avec un liseré à la couleur de l'univers */}
+        <mesh position={[0, 0.06, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[2.3, 2.45, 0.14, 48]} />
+          <meshStandardMaterial color="#5f5b68" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 0.18, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[2.08, 2.2, 0.14, 48]} />
+          <meshStandardMaterial color={selected ? accent : '#8a8593'} roughness={0.75} />
+        </mesh>
+        <mesh position={[0, 0.255, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[1.86, 1.94, 64]} />
+          <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={lit ? 1.6 : 0.5} toneMapped={false} />
         </mesh>
         <group position={[0, 0.25, 0]}>
           <Building type={zone.building} accent={accent} lit={lit} />

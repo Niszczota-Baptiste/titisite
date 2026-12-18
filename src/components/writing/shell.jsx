@@ -1,14 +1,12 @@
 import { SubHeader } from '../../site/Chrome';
 import { useSite } from '../../site/SiteContext';
-import { PdpKeyframes } from '../project/detail/Ambient';
 
 // Chrome of the writing space. The site frame (atmosphere, bar, footer, search)
-// is mounted once by src/pages/Ecriture.jsx around every writing route, so the
-// shell only adds the keyframes some writing components still rely on.
+// is mounted once by src/pages/Ecriture.jsx around every writing route; the
+// shell only sets the night text colour the writing pages are drawn for.
 export function ReaderShell({ children }) {
   return (
     <div style={{ position: 'relative', color: '#ede8f8' }}>
-      <PdpKeyframes />
       {children}
     </div>
   );
