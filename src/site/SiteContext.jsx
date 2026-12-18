@@ -52,8 +52,12 @@ export function useWidth() {
 
 // `routing` : ce que la page publique ajoute (page courante, sections, navigation…).
 // `forceTheme` : les pages encore dessinées pour la nuit (lecteur, détail projet) l'imposent.
-export function SiteProvider({ children, routing, forceTheme }) {
-  const [lang, setLang] = useState(detectLang);
+// `app` : espace connecté (admin, projets, outils) — ajoute `html.bn-app`, qui
+// recale la typographie de base et donne aux briques partagées leur habit v5.
+// Cet espace est en français seulement : la langue choisie sur le site n'y change rien.
+export function SiteProvider({ children, routing, forceTheme, app = false }) {
+  const [langPref, setLang] = useState(detectLang);
+  const lang = app ? 'fr' : langPref;
   const [themePref, setTheme] = useState(() => (lsGet('portfolio_mode') === 'light' ? 'day' : 'night'));
   const [paused, setPaused] = useState(() => lsGet('bn_paused') === '1');
   const [dialog, setDialog] = useState(null);
@@ -61,7 +65,7 @@ export function SiteProvider({ children, routing, forceTheme }) {
   const reduced = useOsReducedMotion();
   const theme = forceTheme || themePref;
 
-  useEffect(() => lsSet('portfolio_lang', lang), [lang]);
+  useEffect(() => lsSet('portfolio_lang', langPref), [langPref]);
   useEffect(() => lsSet('portfolio_mode', themePref === 'day' ? 'light' : 'dark'), [themePref]);
   useEffect(() => lsSet('bn_paused', paused ? '1' : '0'), [paused]);
 
@@ -70,12 +74,13 @@ export function SiteProvider({ children, routing, forceTheme }) {
     el.classList.add('bn-site');
     // L'ancien thème clair posait ses jetons sur <body> : ils masqueraient les nôtres.
     document.body.classList.remove('mode-light');
+    if (app) el.classList.add('bn-app');
     return () => {
-      el.classList.remove('bn-site', 'bn-cursor-on');
+      el.classList.remove('bn-site', 'bn-app', 'bn-cursor-on');
       ['data-theme', 'data-motion', 'data-paused'].forEach((a) => el.removeAttribute(a));
       el.setAttribute('lang', 'fr');
     };
-  }, []);
+  }, [app]);
 
   useEffect(() => {
     const el = document.documentElement;
@@ -107,10 +112,10 @@ export function SiteProvider({ children, routing, forceTheme }) {
   const about = (i18n[lang] || i18n.fr).about;
 
   const value = useMemo(() => ({
-    lang, setLang, theme, setTheme, themeLocked: !!forceTheme, paused, setPaused, reduced, t, tx, about,
+    app, lang, setLang, theme, setTheme, themeLocked: !!forceTheme, paused, setPaused, reduced, t, tx, about,
     dialog, openDialog: setDialog, closeDialog: () => setDialog(null), egg, setEgg,
     ...(routing || {}),
-  }), [lang, theme, forceTheme, paused, reduced, t, tx, about, dialog, egg, routing]);
+  }), [app, lang, theme, forceTheme, paused, reduced, t, tx, about, dialog, egg, routing]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

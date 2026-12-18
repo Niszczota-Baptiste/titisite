@@ -170,7 +170,7 @@ export function PhotoLightbox({ photos, index, setIndex, onClose, acc }) {
         <span
           style={{
             position: 'absolute', bottom: 20, left: '50%', transform: 'translateX(-50%)',
-            fontFamily: "'JetBrains Mono',monospace", fontSize: 11.5,
+            fontFamily: "'Space Mono',monospace", fontSize: 11.5,
             color: 'rgba(255,255,255,0.45)', letterSpacing: '1.5px',
             pointerEvents: 'none',
           }}

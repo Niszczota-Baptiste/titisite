@@ -164,7 +164,7 @@ export function EntryEditor({ entry, entries, initial, onSaved, onCancel }) {
         <input
           placeholder="XYZ: -353.500 / 64.00000 / -5636.500"
           onChange={(e) => { onPaste(e.target.value); }}
-          style={{ ...input, fontFamily: "'JetBrains Mono',monospace", fontSize: 12.5 }}
+          style={{ ...input, fontFamily: "'Space Mono',monospace", fontSize: 12.5 }}
         />
         {pasteMsg && <div style={{ fontSize: 11.5, color: pasteMsg.startsWith('✓') ? ACC : MUTED, marginTop: 3 }}>{pasteMsg}</div>}
         <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
@@ -173,7 +173,7 @@ export function EntryEditor({ entry, entries, initial, onSaved, onCancel }) {
               {label}
               <input
                 type="number" value={val} onChange={(e) => set(e.target.value)}
-                style={{ ...input, marginTop: 2, fontFamily: "'JetBrains Mono',monospace", fontSize: 12.5 }}
+                style={{ ...input, marginTop: 2, fontFamily: "'Space Mono',monospace", fontSize: 12.5 }}
               />
             </label>
           ))}

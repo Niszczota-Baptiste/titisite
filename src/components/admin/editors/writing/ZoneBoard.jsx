@@ -190,7 +190,7 @@ export function ZoneBoard({
 
       {/* Zoom indicator + reset */}
       <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 10, display: 'flex', gap: 6, alignItems: 'center' }}>
-        <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10, color: 'rgba(200,192,216,0.8)', background: 'rgba(9,5,22,0.8)', borderRadius: 8, padding: '3px 8px' }}>
+        <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 10, color: 'rgba(200,192,216,0.8)', background: 'rgba(9,5,22,0.8)', borderRadius: 8, padding: '3px 8px' }}>
           {zoomPct} %
         </span>
         <button
@@ -198,7 +198,7 @@ export function ZoneBoard({
           title="Vue d'ensemble"
           onClick={() => setView({ cx: 0, cz: 0, k: fitK })}
           style={{
-            fontFamily: "'JetBrains Mono',monospace", fontSize: 12, width: 26, height: 26,
+            fontFamily: "'Space Mono',monospace", fontSize: 12, width: 26, height: 26,
             background: 'rgba(9,5,22,0.8)', border: `1px solid rgba(${ACC_RGB},0.35)`,
             borderRadius: 8, color: '#ede8f8', cursor: 'pointer',
           }}
@@ -308,7 +308,7 @@ export function ZoneBoard({
               boxShadow: lit ? `0 0 12px rgba(${ACC_RGB},0.9)` : '0 2px 8px rgba(0,0,0,0.6)',
             }}>{m.icon}</span>
             <span style={{
-              fontFamily: "'JetBrains Mono',monospace", fontSize: 9.5, whiteSpace: 'nowrap',
+              fontFamily: "'Space Mono',monospace", fontSize: 9.5, whiteSpace: 'nowrap',
               color: lit ? accent : '#ede8f8', background: 'rgba(8,5,20,0.78)',
               border: `1px solid rgba(${ACC_RGB},${lit ? 0.55 : 0.2})`,
               borderRadius: 6, padding: '0 5px',

@@ -153,7 +153,7 @@ export function Map2D({
                 transition: 'all 0.15s',
               }} />
               <span style={{
-                fontFamily: "'JetBrains Mono',monospace", fontSize: 10, whiteSpace: 'nowrap',
+                fontFamily: "'Space Mono',monospace", fontSize: 10, whiteSpace: 'nowrap',
                 color: lit ? accent : '#ede8f8', background: 'rgba(8,5,20,0.75)',
                 border: `1px solid rgba(${rgb},${lit ? 0.55 : 0.18})`,
                 borderRadius: 6, padding: '1px 6px',
@@ -174,7 +174,7 @@ export function Map2D({
               background: 'rgba(11,6,32,0.94)', border: `1px solid rgba(${rgb},0.45)`,
               borderRadius: 12, padding: '11px 13px', boxShadow: '0 18px 48px rgba(0,0,0,0.6)', textAlign: 'left',
             }}>
-              {z.category && <p style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 9, letterSpacing: '1.5px', textTransform: 'uppercase', color: `rgba(${rgb},0.85)`, margin: '0 0 4px' }}>{z.category}</p>}
+              {z.category && <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 9, letterSpacing: '1.5px', textTransform: 'uppercase', color: `rgba(${rgb},0.85)`, margin: '0 0 4px' }}>{z.category}</p>}
               <p style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 14, fontWeight: 700, color: '#ede8f8', margin: 0 }}>{z.title}</p>
               {z.description && (
                 <p style={{ fontFamily: "'Inter',sans-serif", fontSize: 11.5, lineHeight: 1.5, color: 'rgba(200,192,216,0.85)', margin: '5px 0 0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{z.description}</p>

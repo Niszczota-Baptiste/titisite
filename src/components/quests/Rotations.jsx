@@ -175,13 +175,13 @@ function Frequences({ stats }) {
                 style={{ position: 'relative', color: GOLD, fontSize: 11 }}>hors norme</span>
             )}
             <span style={{
-              position: 'relative', fontFamily: "'JetBrains Mono',monospace", fontSize: 11,
+              position: 'relative', fontFamily: "'Space Mono',monospace", fontSize: 11,
               color: '#7bd3e8', whiteSpace: 'nowrap',
             }}>
               {q.n}/{stats.total} <span style={{ opacity: 0.6 }}>[{Math.round(w.bas)}–{Math.round(w.haut)}]</span>
             </span>
             <strong style={{
-              position: 'relative', fontFamily: "'JetBrains Mono',monospace", fontSize: 12.5,
+              position: 'relative', fontFamily: "'Space Mono',monospace", fontSize: 12.5,
               color: ACC, minWidth: 50, textAlign: 'right',
             }}>{Math.round(q.p * 10) / 10} %</strong>
           </div>

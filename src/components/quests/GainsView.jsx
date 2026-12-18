@@ -175,7 +175,7 @@ export function GainsView({ groups = [], onGroupsChanged }) {
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 12 }}>
-                    <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 26, fontWeight: 800, color: GOLD }}>
+                    <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 26, fontWeight: 800, color: GOLD }}>
                       {g.pa}
                     </span>
                     <span style={{ fontSize: 13, color: GOLD, fontWeight: 700 }}>PA</span>
@@ -195,7 +195,7 @@ export function GainsView({ groups = [], onGroupsChanged }) {
                         }}>
                           <span style={{ color: r.couleur || INK, fontWeight: 600 }}>{r.nom || 'Faction'}</span>
                           <span style={{
-                            fontFamily: "'JetBrains Mono',monospace", fontWeight: 700,
+                            fontFamily: "'Space Mono',monospace", fontWeight: 700,
                             color: r.couleur || INK,
                             background: `rgba(${hexToRgb(r.couleur || '#c9a8e8')},0.12)`,
                             borderRadius: 6, padding: '1px 7px',
@@ -229,7 +229,7 @@ export function GainsView({ groups = [], onGroupsChanged }) {
                     style={{
                       width: 64, background: 'rgba(14,9,28,0.6)', border: '1px solid rgba(80,50,130,0.35)',
                       borderRadius: 8, padding: '5px 8px', color: INK,
-                      fontFamily: "'JetBrains Mono',monospace", fontSize: 12.5, outline: 'none',
+                      fontFamily: "'Space Mono',monospace", fontSize: 12.5, outline: 'none',
                     }}
                   />
                   jours
@@ -237,7 +237,7 @@ export function GainsView({ groups = [], onGroupsChanged }) {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 32, fontWeight: 800, color: GOLD }}>
+                <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 32, fontWeight: 800, color: GOLD }}>
                   {projection.pa.toLocaleString('fr-FR')}
                 </span>
                 <span style={{ fontSize: 14, color: GOLD, fontWeight: 700 }}>PA</span>
@@ -253,7 +253,7 @@ export function GainsView({ groups = [], onGroupsChanged }) {
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                   {projection.reputations.map((r) => (
                     <span key={r.factionId} style={{
-                      fontFamily: "'JetBrains Mono',monospace", fontWeight: 700, fontSize: 12.5,
+                      fontFamily: "'Space Mono',monospace", fontWeight: 700, fontSize: 12.5,
                       color: r.couleur || INK,
                       background: `rgba(${hexToRgb(r.couleur || '#c9a8e8')},0.12)`,
                       border: `1px solid rgba(${hexToRgb(r.couleur || '#c9a8e8')},0.4)`,

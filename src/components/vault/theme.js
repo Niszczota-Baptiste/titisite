@@ -42,7 +42,7 @@ export const title = {
   letterSpacing: '-0.3px',
 };
 
-export const mono = { fontFamily: "'JetBrains Mono',monospace" };
+export const mono = { fontFamily: "'Space Mono',monospace" };
 export const body = { fontFamily: "'Inter',sans-serif" };
 
 export const ZONE_PALETTE = [

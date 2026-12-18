@@ -19,7 +19,7 @@ export function MapHud({
   const rgb = hexToRgb(accent) || '201,168,232';
   const categories = [...new Set(zones.map((z) => z.category).filter(Boolean))];
   const totalMin = zones.reduce((n, z) => n + (z.stats?.readingMin || 0), 0);
-  const mono = { fontFamily: "'JetBrains Mono',monospace" };
+  const mono = { fontFamily: "'Space Mono',monospace" };
 
   return (
     <>
@@ -114,7 +114,7 @@ export function MapHud({
       {mode === '3d' && (
         <div style={{
           position: 'absolute', bottom: 14, right: 14, zIndex: 20, pointerEvents: 'none',
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 9.5, color: 'rgba(180,170,200,0.55)',
+          fontFamily: "'Space Mono',monospace", fontSize: 9.5, color: 'rgba(180,170,200,0.55)',
           background: 'rgba(9,5,22,0.7)', borderRadius: 8, padding: '5px 10px', textAlign: 'right',
         }}>
           {compact ? 'glisser · pincer pour zoomer' : 'glisser pour pivoter · molette pour zoomer'}

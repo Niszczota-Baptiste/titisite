@@ -199,7 +199,7 @@ export function Reader() {
         {/* Article */}
         <article ref={articleRef} style={readerVars(prefs)}>
           <header style={{ marginBottom: 48 }}>
-            <p style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: `rgba(${rgb},0.7)`, letterSpacing: '1.5px', marginBottom: 14, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 11, color: `rgba(${rgb},0.7)`, letterSpacing: '1.5px', marginBottom: 14, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
               <button type="button" onClick={() => goWriting(`/projets/ecriture/${project}`)} style={{ background: 'none', border: 'none', color: `rgba(${rgb},0.7)`, cursor: 'pointer', padding: 0, fontFamily: 'inherit', fontSize: 'inherit' }}>{work.project?.title || project}</button>
               {(work.trail || []).map((t) => (
                 <span key={t.slug}><span style={{ opacity: 0.4 }}> / </span><button type="button" onClick={() => goWriting(`/projets/ecriture/${project}/${t.slug}`)} style={{ background: 'none', border: 'none', color: `rgba(${rgb},0.7)`, cursor: 'pointer', padding: 0, fontFamily: 'inherit', fontSize: 'inherit' }}>{t.title}</button></span>
@@ -226,7 +226,7 @@ export function Reader() {
               {work.linkedCharacters.map((c) => (
                 <button type="button" key={c.id} onClick={() => goWriting(`/projets/ecriture/${project}/personnages/${c.slug}`)}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: `rgba(${rgb},0.08)`, border: `1px solid rgba(${rgb},0.28)`, borderRadius: 20, padding: '5px 14px', cursor: 'pointer', fontFamily: "'Inter',sans-serif" }}>
-                  {c.note && <span style={{ fontSize: 10, color: `rgb(${rgb})`, textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: "'JetBrains Mono',monospace" }}>{c.note}</span>}
+                  {c.note && <span style={{ fontSize: 10, color: `rgb(${rgb})`, textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: "'Space Mono',monospace" }}>{c.note}</span>}
                   <span style={{ fontSize: 13, fontWeight: 600, color: '#ede8f8' }}>{c.name}</span>
                 </button>
               ))}
@@ -280,7 +280,7 @@ export function Reader() {
                     style={{ textAlign: 'left', background: 'rgba(14,9,28,0.72)', border: `1px solid rgba(${rgb},0.2)`, borderRadius: 12, padding: '14px 16px', cursor: 'pointer', transition: 'all 0.2s' }}
                     onMouseEnter={(e) => { e.currentTarget.style.borderColor = `rgba(${rgb},0.55)`; e.currentTarget.style.transform = 'translateY(-2px)'; }}
                     onMouseLeave={(e) => { e.currentTarget.style.borderColor = `rgba(${rgb},0.2)`; e.currentTarget.style.transform = 'none'; }}>
-                    <span style={{ display: 'block', fontFamily: "'JetBrains Mono',monospace", fontSize: 9.5, color: `rgb(${rgb})`, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 4 }}>{c.type}</span>
+                    <span style={{ display: 'block', fontFamily: "'Space Mono',monospace", fontSize: 9.5, color: `rgb(${rgb})`, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 4 }}>{c.type}</span>
                     <span style={{ display: 'block', fontFamily: "'Georgia',serif", fontSize: 17, fontWeight: 700, color: '#ede8f8' }}>{c.title}</span>
                     {c.subtitle && <span style={{ display: 'block', fontFamily: "'Inter',sans-serif", fontSize: 12, color: 'rgba(180,170,200,0.65)', marginTop: 3 }}>{c.subtitle}</span>}
                   </button>
@@ -355,7 +355,7 @@ export function MediaGrid({ media = [], rgb, onOpen }) {
 function Toc({ work, activeId, onGo, rgb, acc }) {
   return (
     <nav>
-      <p style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10, color: 'rgba(180,170,200,0.5)', letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: 14 }}>
+      <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 10, color: 'rgba(180,170,200,0.5)', letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: 14 }}>
         Sommaire
       </p>
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -374,7 +374,7 @@ function Toc({ work, activeId, onGo, rgb, acc }) {
                   fontFamily: "'Inter',sans-serif", fontSize: 13, transition: 'all 0.18s',
                 }}
               >
-                <span style={{ display: 'block', fontSize: 10, opacity: 0.7, fontFamily: "'JetBrains Mono',monospace" }}>{c.number}</span>
+                <span style={{ display: 'block', fontSize: 10, opacity: 0.7, fontFamily: "'Space Mono',monospace" }}>{c.number}</span>
                 <span style={{ fontWeight: active ? 600 : 400 }}>{c.title || '—'}</span>
               </button>
             </li>
@@ -394,7 +394,7 @@ function ChapterBlock({ chapter, ctx, rgb, onOpenMedia }) {
       style={{ marginBottom: 72, scrollMarginTop: 80 }}
     >
       <div style={{ marginBottom: 28, paddingBottom: 16, borderBottom: `1px solid rgba(${rgb},0.18)` }}>
-        <p style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 12, color: `rgba(${rgb},0.75)`, letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: 6 }}>
+        <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 12, color: `rgba(${rgb},0.75)`, letterSpacing: '1.5px', textTransform: 'uppercase', marginBottom: 6 }}>
           {chapter.number}
         </p>
         <h2 style={{ fontFamily: "'Georgia',serif", fontSize: 'clamp(24px,3.4vw,34px)', fontWeight: 700, color: 'var(--reader-heading, #ede8f8)', letterSpacing: '-0.5px' }}>
@@ -454,7 +454,7 @@ function ChapterFooterNav({ chapters, activeId, onGo, rgb }) {
       <button type="button" disabled={!prev} onClick={() => prev && onGo(prev.id)} style={linkStyle(!prev)}>
         ← {prev ? (prev.title || prev.number || 'Chapitre précédent') : 'Début'}
       </button>
-      <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: `rgba(${rgb},0.7)`, flexShrink: 0 }}>
+      <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 11, color: `rgba(${rgb},0.7)`, flexShrink: 0 }}>
         chapitre {idx + 1}/{chapters.length}
       </span>
       <button type="button" disabled={!next} onClick={() => next && onGo(next.id)} style={linkStyle(!next)}>

@@ -11,7 +11,7 @@ import {
 } from './shared';
 
 export function Home() {
-  const { user, logout, isAdmin } = useAuth();
+  const { user, isAdmin } = useAuth();
   const mobile = useIsMobile(860);
   const [workspaces, setWorkspaces] = useState(null);
   const [events, setEvents] = useState(null);
@@ -38,25 +38,25 @@ export function Home() {
   }, []);
 
   return (
-    <HomeShell user={user} logout={logout} isAdmin={isAdmin}>
-      <main style={{
-        maxWidth: 1180, margin: '0 auto',
-        padding: `${mobile ? 24 : 36}px clamp(16px, 4vw, 32px) 60px`,
-      }}>
+    <HomeShell>
+      <div style={{ paddingTop: mobile ? 0 : 8 }}>
         <div style={{
           marginBottom: mobile ? 22 : 28,
           display: 'flex', alignItems: 'flex-start',
           justifyContent: 'space-between', gap: 12, flexWrap: 'wrap',
         }}>
           <div>
+            <p className="bn-kicker" style={{ marginBottom: 10 }}>Espace projet</p>
             <h1 style={{
               fontFamily: "'Space Grotesk',sans-serif",
-              fontSize: mobile ? 22 : 28, fontWeight: 700,
-              color: '#ede8f8', letterSpacing: '-0.5px', marginBottom: 6,
+              fontSize: mobile ? 30 : 40, fontWeight: 700,
+              color: '#ede8f8', letterSpacing: '-0.5px', marginBottom: 8,
+              display: 'flex', alignItems: 'center', gap: 14,
             }}>
-              Salut {user?.name?.split(' ')[0] || user?.email} 👋
+              <span className="bn-h-line" aria-hidden="true" />
+              Salut {user?.name?.split(' ')[0] || user?.email}
             </h1>
-            <p style={{ ...muted, fontSize: mobile ? 13 : 14 }}>
+            <p style={{ ...muted, fontSize: mobile ? 13 : 14.5, paddingLeft: 38 }}>
               Tes projets et les prochaines échéances.
             </p>
           </div>
@@ -79,7 +79,7 @@ export function Home() {
           <ProjectsGrid workspaces={workspaces} isAdmin={isAdmin} activity={activity} />
           <UpcomingPanel events={events} />
         </div>
-      </main>
+      </div>
     </HomeShell>
   );
 }
@@ -161,7 +161,7 @@ function ProjectCard({ w, archived, newCount = 0 }) {
         textDecoration: 'none', color: 'inherit',
         ...card, padding: 0, overflow: 'hidden',
         display: 'flex', flexDirection: 'column',
-        borderColor: archived ? 'rgba(60,40,100,0.15)' : 'rgba(80,50,130,0.24)',
+        borderColor: archived ? 'rgba(60,40,100,0.15)' : 'var(--app-line, rgba(80,50,130,0.24))',
         transition: 'all 0.18s',
       }}
       onMouseEnter={(e) => {
@@ -169,8 +169,8 @@ function ProjectCard({ w, archived, newCount = 0 }) {
         e.currentTarget.style.boxShadow = `0 8px 24px rgba(${hexToRgb(w.color || '#c9a8e8')},0.12)`;
       }}
       onMouseLeave={(e) => {
-        e.currentTarget.style.borderColor = archived ? 'rgba(60,40,100,0.15)' : 'rgba(80,50,130,0.24)';
-        e.currentTarget.style.boxShadow = 'none';
+        e.currentTarget.style.borderColor = archived ? 'rgba(60,40,100,0.15)' : 'var(--app-line, rgba(80,50,130,0.24))';
+        e.currentTarget.style.boxShadow = 'var(--app-shadow, none)';
       }}
     >
       <div style={{ height: 4, background: w.color }} />

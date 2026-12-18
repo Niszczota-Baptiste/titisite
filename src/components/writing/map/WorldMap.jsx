@@ -166,7 +166,7 @@ function Loading({ accent, rgb }) {
         animation: 'wmap-spin 0.9s linear infinite',
       }} />
       <style>{'@keyframes wmap-spin { to { transform: rotate(360deg); } }'}</style>
-      <p style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: 'rgba(180,170,200,0.65)' }}>
+      <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 11, color: 'rgba(180,170,200,0.65)' }}>
         chargement de la carte…
       </p>
     </div>

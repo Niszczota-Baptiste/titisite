@@ -57,7 +57,7 @@ function FactionCard({ f, onOpenQuest }) {
             <li key={t.id} style={{ display: 'grid', gap: 3 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: "'Inter',sans-serif", fontSize: 12.5 }}>
                 <span style={{ color: INK, fontWeight: 600 }}>{t.nomPalier}</span>
-                <span style={{ color: f.couleur, fontFamily: "'JetBrains Mono',monospace", fontSize: 12 }}>{t.seuil}</span>
+                <span style={{ color: f.couleur, fontFamily: "'Space Mono',monospace", fontSize: 12 }}>{t.seuil}</span>
               </div>
               <div style={{ height: 7, borderRadius: 4, background: 'rgba(80,50,130,0.2)', overflow: 'hidden' }}>
                 <div style={{

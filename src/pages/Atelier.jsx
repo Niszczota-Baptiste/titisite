@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { Login } from '../components/admin/Login';
+import { AppCrumb, AppFrame, AppMessage } from '../site/AppFrame';
 import { Modal, formatDate } from '../components/project/shared';
 import { useConfirm } from '../ui/ConfirmProvider';
 import { useToast } from '../ui/ToastProvider';
@@ -15,7 +16,16 @@ import { GOLD, GOLD_RGB, INK, MUTED, body, mono, panel, title } from '../compone
 // se partage explicitement. Le point d'entrée est l'onglet ⛏️ Minecraft des
 // projets, d'où le paramètre ?projet=<slug> pour le lien de retour.
 
+// Cadre v5 de l'espace connecté, teinté d'or (src/site/AppFrame.jsx).
 export default function Atelier() {
+  return (
+    <AppFrame width="full" area="project" label="Minefield · conception" crumbs={<AppCrumb to="/atelier-coffres">🗝️ Salle des coffres</AppCrumb>} accentRgb="232,200,106">
+      <AtelierGate />
+    </AppFrame>
+  );
+}
+
+function AtelierGate() {
   const { user, loading } = useAuth();
   usePageMeta('Salle des coffres');
 
@@ -25,11 +35,10 @@ export default function Atelier() {
   }
   if (!user.canViewVault) {
     return (
-      <Screen>
-        <h1 style={{ ...title, fontSize: 22 }}>Accès refusé</h1>
-        <p style={{ ...body, color: MUTED }}>Ton compte n’a pas accès à l’atelier des coffres.</p>
-        <Link to="/" style={{ ...body, color: GOLD, textDecoration: 'none', marginTop: 12 }}>← Retour</Link>
-      </Screen>
+      <AppMessage title="Accès refusé">
+        <p>Ton compte n’a pas accès à l’atelier des coffres.</p>
+        <p style={{ marginTop: 14 }}><Link to="/project">← Espace projet</Link></p>
+      </AppMessage>
     );
   }
   return <AtelierShell />;
@@ -48,7 +57,7 @@ function AtelierShell() {
   }, []);
 
   return (
-    <div style={{ minHeight: '100vh', background: 'radial-gradient(circle at 50% -10%, #1a1330, #070512 60%)', paddingBottom: 60 }}>
+    <div style={{ paddingBottom: 60 }}>
       <Banner backSlug={fromProject} />
       <div style={{ maxWidth: 1520, margin: '0 auto', padding: '0 18px' }}>
         <Routes>
@@ -260,7 +269,6 @@ function Banner({ backSlug }) {
               background: 'rgba(14,9,28,0.72)', color: GOLD, border: `1px solid ${GOLD}`,
             }}>⛏️ ← Retour au projet</Link>
           )}
-          <Link to="/" style={{ ...body, color: MUTED, textDecoration: 'none', fontSize: 13 }}>← Site</Link>
         </div>
       </div>
     </div>
@@ -270,7 +278,7 @@ function Banner({ backSlug }) {
 function Screen({ children }) {
   return (
     <div style={{
-      minHeight: '100vh', background: '#070512', display: 'flex', flexDirection: 'column',
+      minHeight: '60vh', display: 'flex', flexDirection: 'column',
       alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 20, color: INK,
       ...body,
     }}>{children}</div>

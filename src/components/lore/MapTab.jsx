@@ -181,7 +181,7 @@ export function MapTab({ onOpenEntry, onCreateAt, refreshKey = 0 }) {
         </ModeBtn>
         {origin && (
           <>
-            <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11.5, color: GOLD }}>
+            <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 11.5, color: GOLD }}>
               origine X {origin.x} / Z {origin.z}
             </span>
             <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: MUTED, fontFamily: "'Inter',sans-serif" }}>
@@ -190,7 +190,7 @@ export function MapTab({ onOpenEntry, onCreateAt, refreshKey = 0 }) {
                 type="number" min="0" max="45" step="0.5" value={tolerance}
                 onChange={(e) => setTolerance(Math.min(45, Math.max(0, Number(e.target.value) || 0)))}
                 style={{
-                  width: 52, padding: '4px 6px', borderRadius: 6, fontFamily: "'JetBrains Mono',monospace", fontSize: 12,
+                  width: 52, padding: '4px 6px', borderRadius: 6, fontFamily: "'Space Mono',monospace", fontSize: 12,
                   background: 'rgba(9,16,14,0.7)', border: '1px solid rgba(60,130,90,0.3)', color: INK, outline: 'none',
                 }}
               />°
@@ -218,7 +218,7 @@ export function MapTab({ onOpenEntry, onCreateAt, refreshKey = 0 }) {
       {/* panneau du tracé en cours */}
       {mode === 'draw' && draft && (
         <div style={{ ...panel, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: '9px 12px', marginBottom: 8, fontFamily: "'Inter',sans-serif" }}>
-          <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11.5, color: '#b79bff' }}>
+          <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 11.5, color: '#b79bff' }}>
             ✏️ {draft.points.length} sommet{draft.points.length > 1 ? 's' : ''}
           </span>
           <input
@@ -373,7 +373,7 @@ function RingTable({ ring, onOpenEntry }) {
       <div style={{ fontFamily: "'Space Grotesk',sans-serif", fontWeight: 700, fontSize: 14, color: INK, marginBottom: 8 }}>
         🧭 Relèvements ({ring.length} point{ring.length > 1 ? 's' : ''}, triés par angle)
       </div>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: "'JetBrains Mono',monospace", fontSize: 12 }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: "'Space Mono',monospace", fontSize: 12 }}>
         <thead>
           <tr style={{ color: MUTED, textAlign: 'left' }}>
             <th style={th}>Cap</th>
@@ -446,7 +446,7 @@ function TileUpload({ mapId, target, existing, onClose, onDone, setErr }) {
         <span style={{ fontFamily: "'Space Grotesk',sans-serif", fontWeight: 700, fontSize: 14.5, color: INK }}>
           🧩 {ZOOM_META[target.zoom].label} — case {target.tileX} , {target.tileZ}
         </span>
-        <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11.5, color: MUTED }}>
+        <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 11.5, color: MUTED }}>
           {r.size}×{r.size} blocs · X {r.left} → {r.left + r.size - 1} · Z {r.top} → {r.top + r.size - 1}
         </span>
         <button type="button" onClick={onClose}
@@ -610,7 +610,7 @@ function L({ label, children }) {
 }
 
 const inp = {
-  width: 110, padding: '7px 9px', borderRadius: 7, fontFamily: "'JetBrains Mono',monospace", fontSize: 12,
+  width: 110, padding: '7px 9px', borderRadius: 7, fontFamily: "'Space Mono',monospace", fontSize: 12,
   background: 'rgba(9,16,14,0.7)', border: '1px solid rgba(60,130,90,0.3)', color: INK, outline: 'none',
 };
 

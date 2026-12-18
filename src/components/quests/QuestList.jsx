@@ -173,7 +173,7 @@ function QuestCard({ q, factions, onOpen }) {
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
         <span style={{
           fontSize: 11, fontWeight: 700, color: occ.color, whiteSpace: 'nowrap',
-          fontFamily: "'JetBrains Mono',monospace",
+          fontFamily: "'Space Mono',monospace",
         }}>{occ.icon} {occ.short}</span>
         {rotation && (
           <span

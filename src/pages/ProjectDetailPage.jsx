@@ -147,16 +147,16 @@ function ProjectDetail() {
                   background: 'rgba(201,168,232,0.08)',
                   border: '1px solid rgba(201,168,232,0.25)',
                   color: '#c9a8e8',
-                  fontFamily: "'JetBrains Mono',monospace",
+                  fontFamily: "'Space Mono',monospace",
                   fontSize: 10, fontWeight: 800, letterSpacing: '1.5px',
                   padding: '3px 10px', borderRadius: 4,
                 }}>[{typeShort}]</span>
-                <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: '#4a3860' }}>
+                <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 11, color: '#4a3860' }}>
                   {(project.type || '').toLowerCase()}
                 </span>
                 {project.wip && (
                   <span style={{
-                    fontFamily: "'JetBrains Mono',monospace",
+                    fontFamily: "'Space Mono',monospace",
                     fontSize: 10, color: '#e8a87c',
                     border: '1px solid rgba(232,168,124,0.3)',
                     padding: '2px 8px', borderRadius: 4,
@@ -185,7 +185,7 @@ function ProjectDetail() {
                 ].filter((m) => m.value).map((m) => (
                   <div key={m.label}>
                     <p style={{
-                      fontFamily: "'JetBrains Mono',monospace", fontSize: 9,
+                      fontFamily: "'Space Mono',monospace", fontSize: 9,
                       color: '#4a3860', letterSpacing: '1.2px',
                       textTransform: 'uppercase', marginBottom: 4,
                     }}>{m.label}</p>
@@ -206,7 +206,7 @@ function ProjectDetail() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, paddingTop: 4 }}>
                 <WaveformDeco playing color="#c9a8e8" />
                 <span style={{
-                  fontFamily: "'JetBrains Mono',monospace", fontSize: 10,
+                  fontFamily: "'Space Mono',monospace", fontSize: 10,
                   color: '#4a3860', letterSpacing: '1px', whiteSpace: 'nowrap',
                 }}>ambient · en cours</span>
               </div>
@@ -273,7 +273,7 @@ function ProjectDetail() {
               borderRadius: 16, padding: '28px 32px', backdropFilter: 'blur(12px)',
             }}>
               <div style={{
-                fontFamily: "'JetBrains Mono',monospace", fontSize: 13,
+                fontFamily: "'Space Mono',monospace", fontSize: 13,
                 lineHeight: 2.2, marginBottom: 24,
               }}>
                 <span style={{ color: '#2a1e40' }}>{'{'}</span><br />

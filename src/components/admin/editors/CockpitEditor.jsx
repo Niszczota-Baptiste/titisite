@@ -106,7 +106,7 @@ function FeedSection() {
               style={{
                 flex: '1 1 280px', background: 'rgba(14,8,32,0.72)', border: `1px solid rgba(${ACC_RGB},0.3)`,
                 borderRadius: 8, padding: '9px 11px', color: '#ede8f8',
-                fontFamily: "'JetBrains Mono',monospace", fontSize: 12, outline: 'none',
+                fontFamily: "'Space Mono',monospace", fontSize: 12, outline: 'none',
               }}
             />
             <Button type="button" onClick={copy}>{copied ? 'Copié ✓' : 'Copier'}</Button>
@@ -523,7 +523,7 @@ function PreviewSection() {
         <pre style={{
           margin: 0, padding: 14, borderRadius: 10, maxHeight: 420, overflow: 'auto',
           background: 'rgba(8,5,20,0.85)', border: '1px solid rgba(80,50,130,0.3)',
-          color: '#b9e8c9', fontFamily: "'JetBrains Mono',monospace", fontSize: 11.5, lineHeight: 1.5,
+          color: '#b9e8c9', fontFamily: "'Space Mono',monospace", fontSize: 11.5, lineHeight: 1.5,
         }}>{JSON.stringify(preview, null, 2)}</pre>
       ) : (
         <p style={{ ...muted, fontSize: 13 }}>Clique « Rafraîchir » pour interroger le flux avec ton jeton.</p>

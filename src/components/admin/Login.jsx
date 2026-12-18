@@ -1,8 +1,14 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
+import { Icon } from '../../site/Icon';
+import { useSite } from '../../site/SiteContext';
 import { ACC, ACC_RGB, Button, Field, Input } from './ui';
 
+// Dans le cadre de l'espace connecté (<AppFrame bare>), la carte prend l'habit
+// v5 ; ailleurs (Playlist, V.I.E., Atelier d'auteur) elle garde le sien.
 export function Login({ onSuccess, title = 'Admin', subtitle = 'Authentification requise.' }) {
+  const app = useSite()?.app;
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,6 +29,31 @@ export function Login({ onSuccess, title = 'Admin', subtitle = 'Authentification
       setLoading(false);
     }
   };
+
+  if (app) {
+    return (
+      <div className="bn-app-login">
+        <form onSubmit={submit} className="bn-app-msg-card" style={{ width: 'min(420px, 100%)' }}>
+          <p className="bn-kicker" style={{ marginBottom: 12 }}>Espace connecté</p>
+          <h1 className="bn-app-msg-t"><span className="bn-h-line" aria-hidden="true" />{title}</h1>
+          <p className="bn-app-msg-d" style={{ marginBottom: 22 }}>{subtitle}</p>
+          <Field label="Email">
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" autoFocus required />
+          </Field>
+          <Field label="Mot de passe">
+            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          </Field>
+          {err && <p role="alert" style={{ color: '#ff8a9b', fontSize: 13, marginBottom: 14 }}>{err}</p>}
+          <button type="submit" disabled={loading} className="bn-btn bn-btn--solid" style={{ width: '100%', marginTop: 4 }}>
+            {loading ? '…' : <>Se connecter<Icon name="arrow" size={16} /></>}
+          </button>
+          <p style={{ marginTop: 18, textAlign: 'center', fontSize: 13 }}>
+            <Link to="/" style={{ color: 'var(--accent-ink)', textDecoration: 'none' }}>← Retour au site</Link>
+          </p>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div style={{

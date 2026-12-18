@@ -286,7 +286,7 @@ export function MapEditor({ projectId, workId }) {
                   style={{
                     width: '100%', background: 'rgba(8,5,18,0.8)', border: '1px solid rgba(80,50,130,0.28)',
                     borderRadius: 8, padding: '12px 14px', color: '#ede8f8', outline: 'none',
-                    fontFamily: "'JetBrains Mono',monospace", fontSize: 12, lineHeight: 1.6, resize: 'vertical',
+                    fontFamily: "'Space Mono',monospace", fontSize: 12, lineHeight: 1.6, resize: 'vertical',
                   }}
                 />
                 <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>

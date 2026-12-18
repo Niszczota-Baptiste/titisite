@@ -151,10 +151,11 @@ export function ItemList({
                 <div style={{
                   ...box,
                   display: 'flex', gap: 12, alignItems: 'center',
-                  justifyContent: 'space-between',
+                  justifyContent: 'space-between', flexWrap: 'wrap',
                 }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>{renderPreview(item)}</div>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  {/* Sur un écran étroit, les boutons passent sous l'aperçu. */}
+                  <div style={{ flex: '1 1 240px', minWidth: 0 }}>{renderPreview(item)}</div>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginLeft: 'auto', flexShrink: 0 }}>
                     <IconBtn onClick={() => move(item.id, -1)} title="Monter">↑</IconBtn>
                     <IconBtn onClick={() => move(item.id, +1)} title="Descendre">↓</IconBtn>
                     <Button variant="ghost" onClick={() => startEdit(item)}>Éditer</Button>

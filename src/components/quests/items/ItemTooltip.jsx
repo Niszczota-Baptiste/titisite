@@ -73,7 +73,7 @@ export function ItemTooltip({ item, byId, compact = false, style }) {
             </span>
           )}
           {item.baseItemId && (
-            <span style={{ color: MUTED, fontSize: 10.5, fontFamily: "'JetBrains Mono',monospace" }}>
+            <span style={{ color: MUTED, fontSize: 10.5, fontFamily: "'Space Mono',monospace" }}>
               {item.baseItemId}
             </span>
           )}

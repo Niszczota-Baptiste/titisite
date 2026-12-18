@@ -426,7 +426,7 @@ function QuestsManager({ quests, factions, chains, groups, maps, byId, catalog, 
           const occ = OCCURRENCES[q.occurrenceType] || OCCURRENCES.simple;
           return (
             <div key={q.id} style={{ ...panel, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontSize: 11, color: occ.color, fontFamily: "'JetBrains Mono',monospace", fontWeight: 700 }}>{occ.icon} {occ.short}</span>
+              <span style={{ fontSize: 11, color: occ.color, fontFamily: "'Space Mono',monospace", fontWeight: 700 }}>{occ.icon} {occ.short}</span>
               <strong style={{ color: INK, fontFamily: "'Space Grotesk',sans-serif", fontSize: 14 }}>{q.titre}</strong>
               {q.factionNom && <span style={{ fontSize: 11, color: q.factionCouleur }}>{q.factionNom}</span>}
               <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>

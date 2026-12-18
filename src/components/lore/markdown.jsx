@@ -83,7 +83,7 @@ function parseInline(text, ctx, keyPrefix) {
     } else if (code !== undefined) {
       nodes.push(
         <code key={key} style={{
-          fontFamily: "'JetBrains Mono',monospace", fontSize: '0.88em',
+          fontFamily: "'Space Mono',monospace", fontSize: '0.88em',
           background: ctx.print ? 'rgba(0,0,0,0.06)' : 'rgba(123,227,168,0.1)',
           padding: '1px 5px', borderRadius: 4,
         }}>{code}</code>,

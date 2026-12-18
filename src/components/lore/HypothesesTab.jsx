@@ -65,7 +65,7 @@ export function HypothesesTab({ onOpen, onCreate, refreshKey = 0 }) {
                 fontFamily: "'Space Grotesk',sans-serif", fontWeight: 700, fontSize: 13.5, color: meta.color,
               }}>
                 {meta.icon} {meta.label}
-                <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: MUTED }}>({items.length})</span>
+                <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 11, color: MUTED }}>({items.length})</span>
               </div>
               {items.length === 0 && (
                 <p style={{ color: MUTED, fontFamily: "'Inter',sans-serif", fontSize: 12, opacity: 0.7 }}>—</p>
@@ -102,7 +102,7 @@ function HypothesisCard({ h, onOpen }) {
       <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', fontSize: 11.5 }}>
         <span style={{ color: ACC }}>✔ {h.supportsCount}</span>
         <span style={{ color: '#e0526f' }}>✘ {h.contradictsCount}</span>
-        <span style={{ marginLeft: 'auto', fontFamily: "'JetBrains Mono',monospace", fontSize: 10.5, color: MUTED }}>
+        <span style={{ marginLeft: 'auto', fontFamily: "'Space Mono',monospace", fontSize: 10.5, color: MUTED }}>
           {h.resolvedAt ? formatDay(h.resolvedAt) : `${h.confidence} %`}
         </span>
       </div>

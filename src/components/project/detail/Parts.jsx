@@ -61,7 +61,7 @@ export function TechBadge({ tech }) {
         color,
         fontSize: 13, fontWeight: 600, padding: '6px 14px', borderRadius: 20,
         transition: 'all 0.2s', cursor: 'default',
-        fontFamily: "'JetBrains Mono',monospace",
+        fontFamily: "'Space Mono',monospace",
         boxShadow: hov ? `0 0 12px rgba(${r},${g},${b},0.25)` : 'none',
       }}
     >
@@ -93,7 +93,7 @@ export function DetailCard({ label, text, icon, color, delay }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
         <span style={{ fontSize: 18 }}>{icon}</span>
         <span style={{
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 10,
+          fontFamily: "'Space Mono',monospace", fontSize: 10,
           color, letterSpacing: '1.5px', textTransform: 'uppercase', fontWeight: 700,
         }}>{label}</span>
       </div>
@@ -135,7 +135,7 @@ export function OtherCard({ p, lang, onOpen }) {
           border: `1px solid ${typeColor}44`,
           color: typeColor, fontSize: 9, fontWeight: 800,
           padding: '2px 8px', borderRadius: 4, letterSpacing: '1px',
-          fontFamily: "'JetBrains Mono',monospace",
+          fontFamily: "'Space Mono',monospace",
         }}>{typeShort}</span>
       </div>
       <h3 style={{
@@ -150,7 +150,7 @@ export function OtherCard({ p, lang, onOpen }) {
             border: '1px solid rgba(100,60,160,0.2)',
             color: '#7060a0', fontSize: 10, fontWeight: 600,
             padding: '2px 8px', borderRadius: 20,
-            fontFamily: "'JetBrains Mono',monospace",
+            fontFamily: "'Space Mono',monospace",
           }}>{t}</span>
         ))}
       </div>
@@ -168,7 +168,7 @@ export function SectionCmd({ cmd, title, trackNum = '01', delay = 0 }) {
     <div className="pdp-reveal" style={{ transitionDelay: `${delay}s`, marginBottom: 32 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, overflow: 'hidden' }}>
         <span style={{
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 11,
+          fontFamily: "'Space Mono',monospace", fontSize: 11,
           color: 'rgba(201,168,232,0.28)', fontWeight: 600, minWidth: 20, flexShrink: 0,
         }}>{trackNum}</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 2, height: 14, flexShrink: 0 }}>
@@ -181,7 +181,7 @@ export function SectionCmd({ cmd, title, trackNum = '01', delay = 0 }) {
           ))}
         </div>
         <span style={{
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 11,
+          fontFamily: "'Space Mono',monospace", fontSize: 11,
           color: 'rgba(201,168,232,0.38)', whiteSpace: 'nowrap', flexShrink: 0,
         }}>{cmd}</span>
         <div style={{
@@ -190,7 +190,7 @@ export function SectionCmd({ cmd, title, trackNum = '01', delay = 0 }) {
           minWidth: 20,
         }} />
         <span style={{
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 10,
+          fontFamily: "'Space Mono',monospace", fontSize: 10,
           color: 'rgba(201,168,232,0.18)', flexShrink: 0,
         }}>∞</span>
       </div>
@@ -226,7 +226,7 @@ export function BrowserShot({ slug, imageUrl, alt }) {
         </div>
         <div style={{ flex: 1, textAlign: 'center' }}>
           <span style={{
-            fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: '#4a3860',
+            fontFamily: "'Space Mono',monospace", fontSize: 11, color: '#4a3860',
           }}>{slug}.preview</span>
         </div>
         <div style={{ width: 48 }} />
@@ -258,7 +258,7 @@ export function BrowserShot({ slug, imageUrl, alt }) {
             display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22,
           }}>▣</div>
           <p style={{
-            fontFamily: "'JetBrains Mono',monospace", fontSize: 11,
+            fontFamily: "'Space Mono',monospace", fontSize: 11,
             color: 'rgba(201,168,232,0.4)',
           }}>aperçu · {slug}</p>
           <div style={{

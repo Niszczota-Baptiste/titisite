@@ -88,7 +88,8 @@ export function DossierView({ onBack }) {
       <style>{'@media print { .no-print { display: none !important; } body { background: #fff; } }'}</style>
 
       <div className="no-print" style={{
-        position: 'sticky', top: 0, zIndex: 5, display: 'flex', gap: 10, alignItems: 'center',
+        // Sous la barre collante du cadre de l'espace connecté (app.css).
+        position: 'sticky', top: 'var(--app-bar-h, 0px)', zIndex: 5, display: 'flex', gap: 10, alignItems: 'center',
         padding: '10px 22px', background: 'rgba(34,29,20,0.95)', color: '#f4f0e6',
         fontFamily: "'Inter',sans-serif", fontSize: 13,
       }}>
@@ -131,7 +132,7 @@ export function DossierView({ onBack }) {
               {list.map((e) => (
                 <div key={e.id} style={{ margin: '12px 0 16px', breakInside: 'avoid' }}>
                   <div style={{ fontWeight: 700, fontSize: 14.5 }}>{e.title}</div>
-                  <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: '#5a5344', margin: '1px 0 4px' }}>
+                  <div style={{ fontFamily: "'Space Mono',monospace", fontSize: 11, color: '#5a5344', margin: '1px 0 4px' }}>
                     {e.x !== null && e.z !== null ? formatCoords(e) : 'non localisée'}
                     {` · ${e.monde || 'nostra'}`}
                     {e.dimension !== 'overworld' ? ` · ${e.dimension}` : ''}

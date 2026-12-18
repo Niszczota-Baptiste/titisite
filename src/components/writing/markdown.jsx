@@ -64,7 +64,7 @@ function parseInline(text, ctx, keyPrefix) {
     } else if (code !== undefined) {
       nodes.push(
         <code key={key} style={{
-          fontFamily: "'JetBrains Mono',monospace", fontSize: '0.88em',
+          fontFamily: "'Space Mono',monospace", fontSize: '0.88em',
           background: 'rgba(201,168,232,0.1)', padding: '1px 5px', borderRadius: 4,
         }}>{code}</code>,
       );
@@ -126,7 +126,7 @@ export function renderMarkdown(content, ctx = {}) {
       }
       blocks.push(
         <pre key={`b${blocks.length}`} style={{
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 13, lineHeight: 1.4,
+          fontFamily: "'Space Mono',monospace", fontSize: 13, lineHeight: 1.4,
           color: ctx.accent || ACC, margin: '0 0 22px', whiteSpace: 'pre', overflowX: 'auto',
           letterSpacing: 0,
         }}>{buf.join('\n')}</pre>,

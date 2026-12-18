@@ -164,7 +164,7 @@ export function SommeBanner({ somme, manque, base = 'declaree', total = 0, mot =
         background: 'rgba(123,211,232,0.08)', border: '1px solid rgba(123,211,232,0.32)',
         fontFamily: "'Inter',sans-serif", fontSize: 12.5, color: '#7bd3e8',
       }}>
-        <strong style={{ fontFamily: "'JetBrains Mono',monospace" }}>Σ {pct(somme)}</strong>
+        <strong style={{ fontFamily: "'Space Mono',monospace" }}>Σ {pct(somme)}</strong>
         <span style={{ color: 'rgba(214,206,232,0.85)' }}>
           répartition mesurée sur {total} {mot}{total > 1 ? 's' : ''} — elle somme à 100 % par
           construction, chaque {mot} ayant donné exactement un résultat.
@@ -180,7 +180,7 @@ export function SommeBanner({ somme, manque, base = 'declaree', total = 0, mot =
       border: `1px solid rgba(${hexToRgb(couleur)},0.35)`,
       fontFamily: "'Inter',sans-serif", fontSize: 12.5, color: couleur,
     }}>
-      <strong style={{ fontFamily: "'JetBrains Mono',monospace" }}>Σ {pct(somme)}</strong>
+      <strong style={{ fontFamily: "'Space Mono',monospace" }}>Σ {pct(somme)}</strong>
       {exact && <span>table complète</span>}
       {!exact && somme < 100 && (
         <span style={{ color: 'rgba(214,206,232,0.85)' }}>
@@ -266,7 +266,7 @@ function LootRow({ ligne, maxP, base, byId, itemsById, onOpenItem }) {
       {ecartDeclare && (
         <span title="Probabilité saisie à la main — la mesure la contredit"
           style={{
-            position: 'relative', fontFamily: "'JetBrains Mono',monospace", fontSize: 11,
+            position: 'relative', fontFamily: "'Space Mono',monospace", fontSize: 11,
             color: MUTED, whiteSpace: 'nowrap', textDecoration: 'line-through',
           }}
         >{pct(ligne.probabiliteDeclaree)}</span>
@@ -276,7 +276,7 @@ function LootRow({ ligne, maxP, base, byId, itemsById, onOpenItem }) {
         <span
           title={`${obs.k} sur ${obs.n} ouvertures — intervalle de confiance 95 % : ${pct(obs.bas)} à ${pct(obs.haut)}`}
           style={{
-            position: 'relative', fontFamily: "'JetBrains Mono',monospace", fontSize: 11,
+            position: 'relative', fontFamily: "'Space Mono',monospace", fontSize: 11,
             color: '#7bd3e8', whiteSpace: 'nowrap',
           }}
         >
@@ -284,7 +284,7 @@ function LootRow({ ligne, maxP, base, byId, itemsById, onOpenItem }) {
         </span>
       ) : jamaisVue && (
         <span title="Jamais obtenu sur les ouvertures relevées" style={{
-          position: 'relative', fontFamily: "'JetBrains Mono',monospace", fontSize: 11,
+          position: 'relative', fontFamily: "'Space Mono',monospace", fontSize: 11,
           color: MUTED, whiteSpace: 'nowrap',
         }}>jamais vue</span>
       )}
@@ -302,7 +302,7 @@ function LootRow({ ligne, maxP, base, byId, itemsById, onOpenItem }) {
       >{observe ? 'mesuré' : src.short}</span>
 
       <strong style={{
-        position: 'relative', fontFamily: "'JetBrains Mono',monospace", fontSize: 13,
+        position: 'relative', fontFamily: "'Space Mono',monospace", fontSize: 13,
         color: couleur, minWidth: 54, textAlign: 'right',
       }}>{pct(proba)}</strong>
     </div>
@@ -406,14 +406,14 @@ export function EsperancePanel({ item, loot, itemsById, base = 'declaree', total
                       </>
                     ) : <em>inconnu</em>}
                   </td>
-                  <td style={{ ...td, textAlign: 'right', fontFamily: "'JetBrains Mono',monospace" }}>
+                  <td style={{ ...td, textAlign: 'right', fontFamily: "'Space Mono',monospace" }}>
                     {x.valorisee ? `+${Math.round(x.apport * 100) / 100}` : '—'}
                   </td>
                 </tr>
               ))}
               <tr style={{ color: INK, fontWeight: 700, borderTop: '1px solid rgba(80,50,130,0.35)' }}>
                 <td style={td} colSpan={4}>Espérance d'une ouverture</td>
-                <td style={{ ...td, textAlign: 'right', fontFamily: "'JetBrains Mono',monospace" }}>
+                <td style={{ ...td, textAlign: 'right', fontFamily: "'Space Mono',monospace" }}>
                   {Math.round(calc.valeur * 100) / 100} {unite}
                 </td>
               </tr>

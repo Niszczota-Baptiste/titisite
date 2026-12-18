@@ -50,7 +50,7 @@ export function CommentsThread({ targetType, targetId, user }) {
         <div key={c.id} style={{ padding: '8px 10px', marginBottom: 6, background: 'rgba(9,16,14,0.55)', border: '1px solid rgba(60,130,90,0.18)', borderRadius: 8 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <span style={{ fontFamily: "'Inter',sans-serif", fontSize: 12.5, fontWeight: 700, color: ACC }}>{c.authorName || 'Compte supprimé'}</span>
-            <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10.5, color: MUTED }}>{formatDate(c.createdAt)}</span>
+            <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 10.5, color: MUTED }}>{formatDate(c.createdAt)}</span>
             {(user.role === 'admin' || c.authorId === user.id) && (
               <button type="button" onClick={() => remove(c.id)} title="Supprimer"
                 style={{ marginLeft: 'auto', background: 'none', border: 'none', color: MUTED, cursor: 'pointer', fontSize: 12 }}>✕</button>

@@ -52,7 +52,7 @@ export function EntryDetail({ entry, entries, user, onEdit, onDeleted, onOpenEnt
       {/* meta */}
       <div style={{
         display: 'flex', flexWrap: 'wrap', gap: 14, margin: '12px 0 16px',
-        fontFamily: "'JetBrains Mono',monospace", fontSize: 11.5, color: MUTED,
+        fontFamily: "'Space Mono',monospace", fontSize: 11.5, color: MUTED,
       }}>
         <span>{hasCoords ? `📍 ${formatCoords(entry)}` : '📍 non localisée'}</span>
         {entry.discoveredAt && <span>🔎 découverte le {formatDay(entry.discoveredAt)}</span>}
@@ -199,7 +199,7 @@ function RelationsBlock({ entry, entries, onOpenEntry, onChanged, setErr }) {
 function LinkRow({ label, link, incoming = false, onOpen, onRemove }) {
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, fontSize: 13, marginBottom: 4 }}>
-      <span style={{ color: MUTED, fontFamily: "'JetBrains Mono',monospace", fontSize: 11 }}>{incoming ? '←' : '→'}</span>
+      <span style={{ color: MUTED, fontFamily: "'Space Mono',monospace", fontSize: 11 }}>{incoming ? '←' : '→'}</span>
       <span style={{ color: MUTED, fontSize: 12 }}>{label}</span>
       <button type="button" onClick={onOpen} style={{
         background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
@@ -236,7 +236,7 @@ function RevisionsBlock({ entryId }) {
         <div key={r.id} style={{ marginBottom: 4 }}>
           <button type="button" onClick={() => setOpenId((o) => (o === r.id ? null : r.id))} style={{
             background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-            color: openId === r.id ? ACC : MUTED, fontSize: 12, fontFamily: "'JetBrains Mono',monospace",
+            color: openId === r.id ? ACC : MUTED, fontSize: 12, fontFamily: "'Space Mono',monospace",
           }}>
             {openId === r.id ? '▾' : '▸'} {formatDate(r.createdAt)} {r.authorName ? `— ${r.authorName}` : ''}
           </button>

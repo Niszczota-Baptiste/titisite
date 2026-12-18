@@ -92,7 +92,7 @@ function Liste({ titre, lignes, byId, accent, vide }) {
               {l.refCode && <CodexItem byId={byId} id={l.refCode} size={18} showName={false} />}
               {l.label || byId?.get(l.refCode)?.nomFr || l.refCode}
               {l.quantite != null && (
-                <strong style={{ fontFamily: "'JetBrains Mono',monospace", color: accent }}>×{l.quantite}</strong>
+                <strong style={{ fontFamily: "'Space Mono',monospace", color: accent }}>×{l.quantite}</strong>
               )}
             </span>
           ))}
@@ -133,7 +133,7 @@ export function OffersPanel({ offers = [], byId }) {
             {o.stock != null && <span>📦 stock {o.stock}</span>}
             {o.limite && <span>⏳ {o.limite}</span>}
             {(o.x != null || o.z != null) && (
-              <span style={{ fontFamily: "'JetBrains Mono',monospace" }}>
+              <span style={{ fontFamily: "'Space Mono',monospace" }}>
                 ⛏ {o.x ?? '?'} {o.y ?? '?'} {o.z ?? '?'}
               </span>
             )}
@@ -156,7 +156,7 @@ function Cote({ lignes = [], byId, couleur }) {
           fontFamily: "'Inter',sans-serif", fontSize: 13, color: INK,
         }}>
           {i > 0 && <span style={{ color: MUTED }}>+</span>}
-          <strong style={{ fontFamily: "'JetBrains Mono',monospace", color: couleur }}>{l.quantite ?? 1} ×</strong>
+          <strong style={{ fontFamily: "'Space Mono',monospace", color: couleur }}>{l.quantite ?? 1} ×</strong>
           {l.kind === 'item' && l.refCode && <CodexItem byId={byId} id={l.refCode} size={18} showName={false} />}
           {l.kind === 'pa' ? (l.label || 'PA') : (l.label || byId?.get(l.refCode)?.nomFr || l.refCode || '?')}
         </span>

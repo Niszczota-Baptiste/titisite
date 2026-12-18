@@ -285,6 +285,20 @@ Single-process Node app:
   themselves in `SiteFrame` + `SubHeader` (breadcrumb); the writing and project
   pages are still drawn for night (`forceTheme="night"`). UI strings live in
   `src/site/strings.js`; bio/mindset/traits stay in `src/data/i18n.js`.
+- **Espace connecté** (admin, `/project`, `/quetes`, `/lore`, `/items`,
+  `/atelier-coffres`, `/stairs`) wears the same v5 look through
+  `src/site/AppFrame.jsx` (+ `app.css`): `SiteProvider app` adds `html.bn-app`
+  (night only, French only, body back to 16 px / normal line-height), a sticky
+  glass bar (Site / Projets / Admin pills, crumbs, shortcuts that fold into a
+  menu sheet, user, logout) and an optional tab row. The shared primitives
+  (`admin/ui.jsx` `box`/`inputStyle`/`Button`…, `project/shared.jsx`
+  `card`/`Section`/`Modal`) read `var(--app-x, <old value>)`: inside the frame
+  they get the v5 tokens, elsewhere (Playlist, V.I.E., Atelier d'auteur, which
+  keep their own design systems) the fallback = the old look. `Login` switches
+  to the v5 card only inside the frame. Admin tabs have their own URL
+  (`/admin/<key>`, `/admin` = « Sections du site »). Tool pages use
+  `width="full"` and keep their themed banners; the atmosphere takes their
+  accent (`accentRgb`). Don't nest frames (the inner one renders bare children).
 - **Music playback** is global: `src/music/MusicPlayerContext.jsx` owns the
   single `<audio>` (30 s public clip cap) and `MiniPlayer.jsx` floats across
   routes — hidden on /admin and in the reader, which pauses it (ReaderAudio
@@ -667,7 +681,7 @@ First boot creates the DB at `DB_PATH` (default `./data.sqlite`) and seeds:
 
 | Add… | …in |
 |---|---|
-| New section in admin dashboard | `src/components/admin/Dashboard.jsx` (`ADMIN_TABS` array) + new file in `editors/` |
+| New section in admin dashboard | `src/components/admin/Dashboard.jsx` (`ADMIN_TABS` array — `group` sets the separator, the key becomes `/admin/<key>`) + new file in `editors/` |
 | New machine metric on the Serveur tab | a pure helper in `server/system/metrics.js` (+ its test), then wire it in `server/routes/system.js` and render it in `editors/SystemEditor.jsx` |
 | New per-workspace tab | `src/components/project/ProjectLayout.jsx` (`TABS`) + new file in `project/` + route in `src/pages/Project.jsx` |
 | New scoped API resource | new file in `server/routes/` with `Router({ mergeParams: true })`, then mount under the `scoped` router in `server/index.js` |

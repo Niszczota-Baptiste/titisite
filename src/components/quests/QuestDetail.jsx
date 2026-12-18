@@ -101,13 +101,13 @@ function Line({ line, kinds, byId, factions }) {
       )}
       {qty != null && (
         <span style={{
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 12.5, fontWeight: 700,
+          fontFamily: "'Space Mono',monospace", fontSize: 12.5, fontWeight: 700,
           color: line.kind === 'pa' ? GOLD : ACC,
         }}>×{qty}</span>
       )}
       {ecartDeclare && (
         <span title="Probabilité saisie à la main — la mesure la contredit" style={{
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: MUTED,
+          fontFamily: "'Space Mono',monospace", fontSize: 11, color: MUTED,
           whiteSpace: 'nowrap', textDecoration: 'line-through',
         }}>{Math.round(line.probabiliteDeclaree * 10) / 10} %</span>
       )}
@@ -115,20 +115,20 @@ function Line({ line, kinds, byId, factions }) {
         <span
           title={`${obs.k} sur ${obs.n} tirages relevés — intervalle de confiance 95 % : ${Math.round(obs.bas)} à ${Math.round(obs.haut)} %`}
           style={{
-            fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: '#7bd3e8',
+            fontFamily: "'Space Mono',monospace", fontSize: 11, color: '#7bd3e8',
             whiteSpace: 'nowrap',
           }}
         >{obs.k}/{obs.n} <span style={{ opacity: 0.6 }}>[{Math.round(obs.bas)}–{Math.round(obs.haut)}]</span></span>
       )}
       {mesure && !obs && (
         <span title="Jamais obtenu sur les tirages relevés" style={{
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: MUTED, whiteSpace: 'nowrap',
+          fontFamily: "'Space Mono',monospace", fontSize: 11, color: MUTED, whiteSpace: 'nowrap',
         }}>jamais vue</span>
       )}
       {proba != null && (
         <span title={src.title} style={{
           display: 'inline-flex', alignItems: 'center', gap: 5, padding: '1px 8px', borderRadius: 999,
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 11.5, fontWeight: 700,
+          fontFamily: "'Space Mono',monospace", fontSize: 11.5, fontWeight: 700,
           color: src.color, background: `rgba(${hexToRgb(src.color)},0.12)`,
           border: `1px solid rgba(${hexToRgb(src.color)},0.4)`, whiteSpace: 'nowrap',
         }}>{Math.round(proba * 10) / 10} %</span>
@@ -555,7 +555,7 @@ export function QuestDetail({
                 fontFamily: "'Inter',sans-serif", fontSize: 12, color: 'rgba(214,206,232,0.85)',
               }}>
                 <span>{formatDate(h.completedAt)}</span>
-                <span style={{ color: MUTED, fontFamily: "'JetBrains Mono',monospace" }}>{h.periodKey}</span>
+                <span style={{ color: MUTED, fontFamily: "'Space Mono',monospace" }}>{h.periodKey}</span>
               </li>
             ))}
           </ul>
@@ -638,7 +638,7 @@ function StockPanel({ questId }) {
                 }}>
                   <span style={{ fontWeight: 600 }}>{input.label || input.refCode}</span>
                   <span style={{
-                    fontFamily: "'JetBrains Mono',monospace", fontSize: 12, fontWeight: 700,
+                    fontFamily: "'Space Mono',monospace", fontSize: 12, fontWeight: 700,
                     color: enough ? '#7be3a8' : (input.totalHave > 0 ? GOLD : MUTED),
                   }}>
                     {input.totalHave}{input.needed != null ? ` / ${input.needed}` : ''}
@@ -663,7 +663,7 @@ function StockPanel({ questId }) {
                         fontFamily: "'Inter',sans-serif", fontSize: 12.5, color: 'rgba(214,206,232,0.9)',
                       }}>
                         <span style={{
-                          fontFamily: "'JetBrains Mono',monospace", fontWeight: 700,
+                          fontFamily: "'Space Mono',monospace", fontWeight: 700,
                           color: '#7be3a8', minWidth: 38, textAlign: 'right',
                         }}>×{loc.quantity}</span>
                         <span style={{ flex: 1, minWidth: 0 }}>

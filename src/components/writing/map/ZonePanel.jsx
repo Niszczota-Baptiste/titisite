@@ -24,7 +24,7 @@ export function ZonePanel({ zone, accent, characters, glossary, onClose, onNavig
     else window.open(zone.link, '_blank', 'noopener');
   };
 
-  const mono = { fontFamily: "'JetBrains Mono',monospace" };
+  const mono = { fontFamily: "'Space Mono',monospace" };
 
   return (
     <aside

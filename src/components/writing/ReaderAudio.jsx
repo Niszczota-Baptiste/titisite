@@ -174,7 +174,7 @@ export function ReaderAudio({ activeTrack, accent = '#c9a8e8' }) {
           <p style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 13.5, fontWeight: 600, color: '#ede8f8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {curTrack?.title || '—'}
           </p>
-          <p style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10.5, color: 'rgba(180,170,200,0.55)', marginTop: 1 }}>
+          <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 10.5, color: 'rgba(180,170,200,0.55)', marginTop: 1 }}>
             {fmt(time.cur)} / {fmt(time.dur)}{curTrack?.genre ? ` · ${curTrack.genre}` : ''}
           </p>
         </div>

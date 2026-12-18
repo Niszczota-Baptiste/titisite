@@ -223,7 +223,7 @@ function SetsStrip({ sets, actif, onPick }) {
           >
             <span>💎 {se.nom}</span>
             <span style={{
-              fontFamily: "'JetBrains Mono',monospace", fontSize: 11.5,
+              fontFamily: "'Space Mono',monospace", fontSize: 11.5,
               color: complet ? '#7be3a8' : 'rgba(232,228,248,0.75)',
             }}>
               {se.membres}/{se.taille || '?'}{complet ? ' ✓' : ''}
@@ -354,7 +354,7 @@ function DenseList({ items, byId, onOpen }) {
               <span style={{ color: i.rarete.couleur, fontSize: 11, whiteSpace: 'nowrap' }}>{i.rarete.nom}</span>
             )}
             {i.estVendable && i.prixVente != null && (
-              <span style={{ color: GOLD, fontSize: 11, whiteSpace: 'nowrap', fontFamily: "'JetBrains Mono',monospace" }}>
+              <span style={{ color: GOLD, fontSize: 11, whiteSpace: 'nowrap', fontFamily: "'Space Mono',monospace" }}>
                 {formatPrix(i.prixVente, i.prixUnite, new Map(items.map((x) => [x.id, x])))}
               </span>
             )}

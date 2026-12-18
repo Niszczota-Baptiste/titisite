@@ -98,7 +98,7 @@ export function QuestMap({ points = [], selected = null, onSelect, editable = fa
                 transition: 'all 0.15s',
               }} />
               <span style={{
-                fontFamily: "'JetBrains Mono',monospace", fontSize: 9, whiteSpace: 'nowrap',
+                fontFamily: "'Space Mono',monospace", fontSize: 9, whiteSpace: 'nowrap',
                 color: lit ? role.color : INK, background: 'rgba(8,5,20,0.8)',
                 border: `1px solid rgba(${rgb},${lit ? 0.6 : 0.2})`, borderRadius: 5, padding: '0 5px',
               }}>{role.icon} {p.label || role.label}</span>
@@ -137,7 +137,7 @@ export function QuestMap({ points = [], selected = null, onSelect, editable = fa
                 >
                   <span style={{ fontSize: 14 }}>{role.icon}</span>
                   <span style={{ fontWeight: 600 }}>{p.label || role.label}</span>
-                  <span style={{ marginLeft: 'auto', fontFamily: "'JetBrains Mono',monospace", fontSize: 11.5, color: MUTED }}>
+                  <span style={{ marginLeft: 'auto', fontFamily: "'Space Mono',monospace", fontSize: 11.5, color: MUTED }}>
                     X {p.x} · Y {p.y} · Z {p.z}
                   </span>
                 </button>

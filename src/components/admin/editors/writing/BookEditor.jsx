@@ -173,7 +173,7 @@ const childRow = {
 };
 const typeChip = {
   fontSize: 10, color: ACC, background: 'rgba(201,168,232,0.12)', border: '1px solid rgba(201,168,232,0.3)',
-  borderRadius: 4, padding: '1px 7px', letterSpacing: '0.5px', flexShrink: 0, fontFamily: "'JetBrains Mono',monospace",
+  borderRadius: 4, padding: '1px 7px', letterSpacing: '0.5px', flexShrink: 0, fontFamily: "'Space Mono',monospace",
 };
 
 // Link project characters to this element, each with a free note (e.g. "Auteur").
@@ -345,7 +345,7 @@ function ChapterRow({ index, chapter, characters, glossary, trackOptions, accent
         <MarkdownField value={draft.content} onChange={(v) => set({ content: v })} characters={characters} glossary={glossary} rows={14} placeholder="Le texte du chapitre… (Markdown + tokens)" />
         {showPreview && (
           <div style={{ background: 'rgba(5,5,17,0.6)', border: '1px solid rgba(80,50,130,0.2)', borderRadius: 8, padding: '16px 18px', overflow: 'auto', maxHeight: 420 }}>
-            <p style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 9.5, color: 'rgba(180,170,200,0.4)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 12 }}>Aperçu lecture</p>
+            <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 9.5, color: 'rgba(180,170,200,0.4)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 12 }}>Aperçu lecture</p>
             <div style={{ fontFamily: "'Georgia','Times New Roman',serif", fontSize: 15, color: 'rgba(216,208,232,0.92)', lineHeight: 1.8 }}>{preview}</div>
           </div>
         )}

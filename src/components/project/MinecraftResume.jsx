@@ -180,7 +180,7 @@ export function MinecraftResumeTab() {
                         }}>🙋 {w.assignedToName}</span>
                       )}
                       <span style={{
-                        fontFamily: "'JetBrains Mono',monospace", fontSize: 12, fontWeight: 700,
+                        fontFamily: "'Space Mono',monospace", fontSize: 12, fontWeight: 700,
                         color: ready ? '#4ade80' : (have > 0 ? '#fb923c' : 'rgba(180,170,200,0.55)'),
                       }}>{have} / {w.quantity}</span>
                     </div>
@@ -249,7 +249,7 @@ export function MinecraftResumeTab() {
                   </span>
                   <Sparkline points={t.points} color={t.delta > 0 ? '#4ade80' : '#f87171'} />
                   <span style={{
-                    fontFamily: "'JetBrains Mono',monospace", fontSize: 12, fontWeight: 700,
+                    fontFamily: "'Space Mono',monospace", fontSize: 12, fontWeight: 700,
                     color: t.delta > 0 ? '#4ade80' : '#f87171', minWidth: 48, textAlign: 'right',
                   }}>
                     {t.delta > 0 ? '▲ +' : '▼ '}{t.delta}

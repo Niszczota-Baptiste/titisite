@@ -242,7 +242,7 @@ function VillagerCard({ v, ws, user, members, catalog, iconIndex, idIndex, toast
             {v.profession && <span>{v.profession}</span>}
             <span>
               {worldEmoji(v.world)} {coords ? (
-                <span style={{ fontFamily: "'JetBrains Mono',monospace" }}>{coords}</span>
+                <span style={{ fontFamily: "'Space Mono',monospace" }}>{coords}</span>
               ) : 'coords ?'}
             </span>
           </div>
@@ -331,7 +331,7 @@ function TradeRow({ t, user, iconIndex, idIndex, onEdit, onRemove }) {
       </span>
       {t.price && (
         <span style={{
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 12, whiteSpace: 'nowrap',
+          fontFamily: "'Space Mono',monospace", fontSize: 12, whiteSpace: 'nowrap',
           color: t.discountUserId != null ? 'rgba(180,170,200,0.55)' : '#4dd9ac',
           textDecoration: t.discountUserId != null && t.discountPrice ? 'line-through' : 'none',
         }}>

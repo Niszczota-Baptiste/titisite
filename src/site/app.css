@@ -1,0 +1,151 @@
+/* app.css — habit v5 de l'espace connecté (admin, projets, outils).
+   Tout vit sous html.bn-app, posé par <AppFrame> par-dessus html.bn-site : la
+   page publique n'en voit rien, et Playlist / V.I.E. / Atelier d'auteur, qui
+   n'utilisent pas ce cadre, gardent leur propre thème.
+
+   Les jetons --app-* sont lus par les briques partagées (admin/ui.jsx,
+   project/shared.jsx) sous la forme var(--app-x, <ancienne valeur>) : hors du
+   cadre ils n'existent pas, et l'ancienne valeur s'applique. */
+
+html.bn-app body {
+  /* L'espace connecté a été dessiné sur la base du navigateur (16 px, interligne
+     normal) : chaque bloc fixe sa taille, mais beaucoup héritent l'interligne. */
+  font-size: 16px; line-height: normal;
+  --app-page-bg: transparent;
+  --app-panel: rgba(16, 11, 32, .62);
+  --app-panel-2: rgba(24, 16, 46, .66);
+  --app-line: rgba(160, 120, 230, .17);
+  --app-line-2: rgba(170, 130, 240, .3);
+  --app-input: rgba(9, 6, 22, .58);
+  --app-dlg: rgba(15, 10, 30, .97);
+  --app-r: 16px; --app-r-sm: 10px; --app-r-lg: 20px;
+  --app-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 16px 40px -24px rgba(0, 0, 0, .75);
+  --app-title: Georgia, 'Noto Serif KR', 'Times New Roman', serif;
+  --app-ui: 'Space Grotesk', 'Noto Sans KR', system-ui, sans-serif;
+  --app-mono: 'Space Mono', ui-monospace, monospace;
+  --app-solid: #ede8f8; --app-on-solid: #150e28;
+  --app-focus: 0 0 0 3px rgba(201, 168, 232, .2);
+  --app-ghost-bg: rgba(255, 255, 255, .03);
+  --app-overlay: rgba(4, 2, 14, .62);
+  --app-pop: bn-pop .24s cubic-bezier(.22, 1, .36, 1) both;
+  --app-h2: 22px; --app-h3: 20px;
+  --app-bar-h: 58px;
+}
+@media (max-width: 640px) { html.bn-app body { --app-bar-h: 54px; --app-h2: 19px; --app-h3: 18px; } }
+
+/* Impression (dossier du lore, fiches…) : ni barre, ni onglets, ni atmosphère. */
+@media print {
+  html.bn-app .bn-app-top, html.bn-app .bn-app-tabs, html.bn-app .bn-atmo, html.bn-app .bn-grain { display: none !important; }
+  html.bn-app body { background: #fff !important; }
+  html.bn-app .bn-app-main { padding: 0 !important; max-width: none !important; animation: none !important; }
+}
+/* Trait d'accent devant les titres de section (Section de project/shared.jsx) */
+.bn-app-hline { display: none; }
+html.bn-app .bn-app-hline { display: inline-block; width: 22px; height: 2px; flex-shrink: 0; background: linear-gradient(90deg, var(--accent-ink), transparent); }
+@media (max-width: 640px) { html.bn-app .bn-app-hline { width: 14px; } }
+
+/* ── Barre du haut ─────────────────────────────────────────────────────── */
+.bn-app-top { position: sticky; top: 0; z-index: 60; }
+.bn-app-bar {
+  height: 58px; display: flex; align-items: center; gap: 12px; padding: 0 clamp(12px, 2.2vw, 28px);
+  background: var(--bar); border-bottom: 1px solid var(--line); box-shadow: 0 14px 34px -26px rgba(0, 0, 0, .7);
+}
+.bn-app-logo { padding: 4px 6px 4px 2px; }
+.bn-app-logo .bn-logo-sub { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; }
+.bn-app-areas { flex-shrink: 0; }
+.bn-app-crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; flex-shrink: 1; }
+.bn-app-crumb { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 10px; font: 500 13.5px/1 var(--font-ui); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bn-app-crumb[href]:hover { background: var(--surface-3); }
+.bn-app-link { background: var(--surface-2); border-color: var(--line); }
+.bn-app-link.is-toned { color: rgb(var(--tone)); border-color: rgba(var(--tone), .34); }
+.bn-app-link.is-toned:hover { background: rgba(var(--tone), .1); color: rgb(var(--tone)); }
+.bn-app-user {
+  display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 10px 0 9px; border-radius: 10px;
+  border: 1px solid var(--line); color: var(--text-2); font: 500 13px/1 var(--font-ui); max-width: 260px; min-width: 0;
+}
+.bn-app-user svg { color: var(--text-3); flex-shrink: 0; }
+.bn-app-user-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bn-app-user em { font: 400 10px/1 var(--font-mono); font-style: normal; text-transform: uppercase; letter-spacing: .06em; padding: 4px 6px; border-radius: 6px; background: var(--surface-3); color: var(--text-3); }
+.bn-app-user em.is-admin { background: rgba(var(--accent-rgb), .14); color: var(--accent); }
+
+/* ── Onglets de l'espace ─────────────────────────────────────────────── */
+.bn-app-tabs { position: relative; z-index: 2; background: rgba(9, 6, 22, .42); border-bottom: 1px solid var(--line); }
+.bn-app-tabs-in {
+  display: flex; align-items: center; gap: 2px; height: 48px; padding: 0 clamp(8px, 2vw, 24px);
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.bn-app-tabs-in::-webkit-scrollbar { display: none; }
+.bn-app-tabs-in.is-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
+.bn-app-tabs-in.is-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px); mask-image: linear-gradient(90deg, transparent, #000 56px); }
+.bn-app-tabs-in.is-l.is-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
+.bn-app-tabs .bn-tab { flex-shrink: 0; gap: 7px; }
+.bn-app-tabs .bn-tab--out { color: var(--text-3); }
+.bn-app-tabs .bn-tab--out svg { opacity: .65; }
+.bn-app-tabsep { width: 1px; height: 20px; margin: 0 8px; background: var(--line-2); flex-shrink: 0; }
+.bn-app-badge {
+  display: inline-block; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; text-align: center;
+  background: var(--accent-fill); color: var(--on-fill); font: 700 10px/17px var(--font-ui);
+}
+
+/* ── Contenu ─────────────────────────────────────────────────────────── */
+.bn-app-main {
+  flex: 1; width: 100%; max-width: var(--app-w, 1180px); margin: 0 auto;
+  padding: 28px clamp(16px, 4vw, 32px) 72px; outline: none; animation: bn-fade .35s ease both;
+}
+.bn-app-main.is-full { max-width: none; padding: 0; }
+
+/* Titres de l'espace connecté en Georgia, comme ceux du site. Les blocs
+   fixent leur police en ligne : la règle doit l'emporter sur elle. */
+html.bn-app .bn-app-main :is(h1, h2),
+html.bn-app .bn-app-title { font-family: var(--app-title) !important; letter-spacing: -.01em !important; }
+
+/* Les bandes d'onglets défilantes posaient un fondu de la couleur du fond :
+   sur l'atmosphère il ferait deux taches sombres. */
+html.bn-app .tabs-scroll-fade::before, html.bn-app .tabs-scroll-fade::after { display: none; }
+
+/* ── Écrans d'attente / de refus ─────────────────────────────────────── */
+.bn-app-msg { min-height: calc(100vh - 230px); display: grid; place-items: center; padding: 20px 0; }
+.bn-app-msg-card {
+  width: min(460px, 100%); padding: 30px 30px 26px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-raised); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+}
+.bn-app-msg-t { display: flex; align-items: center; gap: 14px; font: 700 26px/1.15 var(--font-display); margin-bottom: 10px; }
+.bn-app-msg-d { color: var(--text-2); font-size: 14.5px; line-height: 1.6; }
+.bn-app-msg-d a { color: var(--accent-ink); }
+.bn-app-msg-d a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.bn-app-msg-card.is-error .bn-app-msg-t { color: #ff8a9b; }
+.bn-app-loading { min-height: 50vh; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--text-3); font: 500 13px/1 var(--font-ui); }
+
+/* Écran de connexion dans le cadre */
+.bn-app-login { min-height: calc(100vh - 160px); display: grid; place-items: center; padding: 12px 0; }
+
+/* ── Menu ─────────────────────────────────────────────────────────────── */
+.bn-app-mm-sep { display: block; height: 1px; margin: 8px 10px; background: var(--line); }
+.bn-mm-link.is-toned svg { color: rgb(var(--tone)); }
+.bn-app-mm-user { align-items: center; justify-content: space-between; }
+
+/* ── Sélecteur de projet ─────────────────────────────────────────────── */
+.bn-app-switch { position: relative; min-width: 0; }
+.bn-app-switch > button { max-width: 100%; }
+.bn-app-switch-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.bn-app-switch-name { overflow: hidden; text-overflow: ellipsis; }
+.bn-app-switch-list {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 70; min-width: 240px; max-height: 340px; overflow: auto;
+  padding: 6px; border-radius: 14px; background: var(--dlg); border: 1px solid var(--line-2); box-shadow: var(--shadow-raised);
+  animation: bn-pop .18s cubic-bezier(.22, 1, .36, 1) both;
+}
+.bn-app-switch-list a { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 0 10px; border-radius: 10px; font: 500 13.5px/1.2 var(--font-ui); color: var(--text-2); }
+.bn-app-switch-list a:hover { background: var(--surface-3); color: var(--text); }
+.bn-app-switch-list a[aria-current] { background: rgba(var(--accent-rgb), .14); color: var(--text); }
+
+@media (max-width: 900px) {
+  .bn-app-bar { gap: 8px; }
+  .bn-app-logo .bn-logo-sub { max-width: 14ch; }
+}
+@media (max-width: 640px) {
+  .bn-app-bar { height: 54px; }
+  .bn-app-tabs-in { height: 44px; }
+  .bn-app-main { padding-top: 18px; padding-bottom: 56px; }
+  .bn-app-msg-card { padding: 24px 20px 20px; }
+  .bn-app-logo .bn-logo-sub { display: none; }
+}

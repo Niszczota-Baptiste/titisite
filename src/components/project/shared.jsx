@@ -6,10 +6,13 @@ import {
 
 export { ACC, ACC_RGB, Button, CheckboxField, Field, Input, Textarea, inputStyle };
 
+// Comme `box` (admin/ui.jsx) : habit v5 dans le cadre de l'espace connecté,
+// ancien habit ailleurs (valeurs de repli des var(--app-x, …)).
 export const card = {
-  background: 'rgba(14,9,28,0.72)',
-  border: '1px solid rgba(80,50,130,0.24)',
-  borderRadius: 12,
+  background: 'var(--app-panel, rgba(14,9,28,0.72))',
+  border: '1px solid var(--app-line, rgba(80,50,130,0.24))',
+  borderRadius: 'var(--app-r, 12px)',
+  boxShadow: 'var(--app-shadow, none)',
   padding: 20,
 };
 
@@ -23,12 +26,14 @@ export function Section({ title, actions, children }) {
         marginBottom: 16,
       }}>
         <h2 style={{
-          fontFamily: "'Space Grotesk',sans-serif", fontSize: 20, fontWeight: 700,
+          fontFamily: "var(--app-title, 'Space Grotesk', sans-serif)", fontSize: 'var(--app-h2, 20px)', fontWeight: 700,
           color: '#ede8f8', letterSpacing: '-0.3px',
+          display: 'flex', alignItems: 'center', gap: 12,
         }}>
+          <span className="bn-app-hline" aria-hidden="true" />
           {title}
         </h2>
-        {actions && <div style={{ display: 'flex', gap: 8 }}>{actions}</div>}
+        {actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{actions}</div>}
       </header>
       {children}
     </section>
@@ -50,7 +55,7 @@ export function ErrorBanner({ error, onDismiss }) {
   return (
     <div style={{
       background: 'rgba(255,100,120,0.08)', border: '1px solid rgba(255,100,120,0.3)',
-      borderRadius: 8, padding: '10px 14px', marginBottom: 14, color: '#ff8a9b',
+      borderRadius: 'var(--app-r-sm, 8px)', padding: '10px 14px', marginBottom: 14, color: '#ff8a9b',
       fontFamily: "'Inter',sans-serif", fontSize: 13,
       display: 'flex', justifyContent: 'space-between', alignItems: 'center',
     }}>
@@ -117,7 +122,7 @@ export function Modal({ open, onClose, title, children, width = 640 }) {
       onClick={onClose}
       style={{
         position: 'fixed', inset: 0, zIndex: 9999,
-        background: 'rgba(2,1,10,0.82)', backdropFilter: 'blur(8px)',
+        background: 'var(--app-overlay, rgba(2,1,10,0.82))', backdropFilter: 'blur(8px)',
         display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
         padding: '60px 20px 20px', overflow: 'auto',
       }}
@@ -129,24 +134,27 @@ export function Modal({ open, onClose, title, children, width = 640 }) {
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: '100%', maxWidth: width, background: '#0b0620',
-          border: '1px solid rgba(80,50,130,0.3)', borderRadius: 14,
+          width: '100%', maxWidth: width, background: 'var(--app-dlg, #0b0620)',
+          border: '1px solid var(--app-line-2, rgba(80,50,130,0.3))', borderRadius: 'var(--app-r-lg, 14px)',
           boxShadow: '0 24px 64px rgba(0,0,0,0.55)',
+          animation: 'var(--app-pop, none)',
         }}
       >
         <header style={{
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          padding: '18px 22px', borderBottom: '1px solid rgba(60,40,100,0.18)',
+          padding: '18px 22px', borderBottom: '1px solid var(--app-line, rgba(60,40,100,0.18))',
         }}>
           <h3 style={{
-            fontFamily: "'Space Grotesk',sans-serif", fontSize: 17, fontWeight: 700,
+            fontFamily: "var(--app-title, 'Space Grotesk', sans-serif)", fontSize: 'var(--app-h3, 17px)', fontWeight: 700,
             color: '#ede8f8', letterSpacing: '-0.3px',
           }}>
             {title}
           </h3>
-          <button type="button" onClick={onClose} style={{
-            background: 'none', border: 'none', color: 'rgba(180,170,200,0.6)',
+          <button type="button" onClick={onClose} aria-label="Fermer" style={{
+            background: 'var(--app-ghost-bg, none)', border: '1px solid var(--app-line, transparent)',
+            borderRadius: 'var(--app-r-sm, 6px)', color: 'rgba(180,170,200,0.6)',
             cursor: 'pointer', fontSize: 22, lineHeight: 1, padding: 4,
+            width: 36, height: 36, display: 'grid', placeItems: 'center', flexShrink: 0,
           }}>×</button>
         </header>
         <div style={{ padding: 22 }}>{children}</div>

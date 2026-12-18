@@ -120,7 +120,7 @@ export function ReaderSettings({ prefs, onChange, rgb }) {
             padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 14,
           }}
         >
-          <p style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10, color: `rgba(${rgb},0.8)`, letterSpacing: '1.5px', textTransform: 'uppercase' }}>
+          <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 10, color: `rgba(${rgb},0.8)`, letterSpacing: '1.5px', textTransform: 'uppercase' }}>
             Réglages de lecture
           </p>
           <Row

@@ -55,7 +55,7 @@ export function PeuplesTab({ user, onOpenEntry, refreshKey = 0 }) {
           padding: '9px 16px', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 700,
           background: ACC, color: '#08130b', border: 'none',
         }}>+ Nouveau peuple</button>
-        <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11.5, color: MUTED }}>
+        <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 11.5, color: MUTED }}>
           {peuples.length} peuple{peuples.length > 1 ? 's' : ''} · {pnjs.length} PNJ
         </span>
       </div>
@@ -90,7 +90,7 @@ export function PeuplesTab({ user, onOpenEntry, refreshKey = 0 }) {
                 fontFamily: "'Space Grotesk',sans-serif", fontWeight: 700, fontSize: 15, color: INK,
               }}>
                 {isOpen ? '▾' : '▸'} {p.name}
-                <span style={{ fontFamily: "'JetBrains Mono',monospace", fontWeight: 400, fontSize: 11.5, color: MUTED, marginLeft: 8 }}>
+                <span style={{ fontFamily: "'Space Mono',monospace", fontWeight: 400, fontSize: 11.5, color: MUTED, marginLeft: 8 }}>
                   {members.length} PNJ
                 </span>
               </button>
@@ -179,7 +179,7 @@ function PnjCard({ pnj, color, onOpenEntry, onChanged, setErr }) {
           fontSize: 13.5, fontWeight: 700, color: INK,
         }}>{open ? '▾' : '▸'} 🧑‍🌾 {pnj.title}</button>
         {hasCoords && (
-          <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10.5, color: MUTED }}>{formatCoords(pnj)}</span>
+          <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 10.5, color: MUTED }}>{formatCoords(pnj)}</span>
         )}
         <button type="button" onClick={() => onOpenEntry(pnj.id)} style={{
           marginLeft: 'auto', background: 'none', border: 'none', padding: 0, cursor: 'pointer',

@@ -323,7 +323,7 @@ export function TerrainPainter({ terrain, baseBiome, accent, onSave, saving, wor
         >
           <canvas ref={viewport} style={{ width: '100%', height: '100%', display: 'block' }} />
           <div style={{ position: 'absolute', top: 8, right: 8, display: 'flex', gap: 6, alignItems: 'center' }}>
-            <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10, color: 'rgba(200,192,216,0.8)', background: 'rgba(9,5,22,0.8)', borderRadius: 8, padding: '3px 8px' }}>
+            <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 10, color: 'rgba(200,192,216,0.8)', background: 'rgba(9,5,22,0.8)', borderRadius: 8, padding: '3px 8px' }}>
               {zoomPct} %
             </span>
             <button
@@ -331,7 +331,7 @@ export function TerrainPainter({ terrain, baseBiome, accent, onSave, saving, wor
               title="Vue d'ensemble"
               onClick={() => setView({ cx: 0, cz: 0, k: fitK })}
               style={{
-                fontFamily: "'JetBrains Mono',monospace", fontSize: 12, width: 26, height: 26,
+                fontFamily: "'Space Mono',monospace", fontSize: 12, width: 26, height: 26,
                 background: 'rgba(9,5,22,0.8)', border: '1px solid rgba(80,50,130,0.4)',
                 borderRadius: 8, color: '#ede8f8', cursor: 'pointer',
               }}
@@ -344,7 +344,7 @@ export function TerrainPainter({ terrain, baseBiome, accent, onSave, saving, wor
           {world && (
             <>
               <SelectField label="Échelle" value={String(blocksPerCell)} onChange={(v) => { setBlocksPerCell(Number(v)); setDirty(true); }} options={BLOCK_SCALES} />
-              <p style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: 'rgba(180,170,200,0.7)', marginBottom: 12 }}>
+              <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 11, color: 'rgba(180,170,200,0.7)', marginBottom: 12 }}>
                 ≈ {(size * blocksPerCell).toLocaleString('fr-FR')} × {(size * blocksPerCell).toLocaleString('fr-FR')} blocs
               </p>
             </>

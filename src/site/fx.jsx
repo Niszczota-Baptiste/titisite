@@ -209,6 +209,7 @@ const MOODS = {
   projects: { int: 1.4, dft: 1.15 }, ecriture: { int: 1.05, dft: 0.45 }, music: { int: 0.95, dft: 0.55, pulse: true },
   photos: { int: 0.6, dft: 0.35 }, current: { int: 1.2, dft: 0.85 },
   sub: { int: 0.85, dft: 0.5 }, notfound: { int: 0.6, dft: 0.3 },
+  app: { int: 0.85, dft: 0.35 },
 };
 
 export function Atmosphere({ theme, accentRgb, mood, still, paused }) {

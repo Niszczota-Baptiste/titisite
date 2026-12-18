@@ -33,7 +33,7 @@ export class ErrorBoundary extends Component {
           padding: '40px 32px',
         }}>
           <p style={{
-            fontFamily: "'JetBrains Mono',monospace", fontSize: 11,
+            fontFamily: "'Space Mono',monospace", fontSize: 11,
             color: 'rgba(201,168,232,0.75)', letterSpacing: '2px',
             textTransform: 'uppercase', marginBottom: 14,
           }}>

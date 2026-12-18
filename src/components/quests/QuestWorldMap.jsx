@@ -197,7 +197,7 @@ export function QuestWorldMap({
         )}
       </div>
 
-      <p style={{ textAlign: 'center', marginTop: 8, color: MUTED, fontFamily: "'JetBrains Mono',monospace", fontSize: 11 }}>
+      <p style={{ textAlign: 'center', marginTop: 8, color: MUTED, fontFamily: "'Space Mono',monospace", fontSize: 11 }}>
         centre X {Math.round(view.cx)} / Z {Math.round(view.cz)} · grille {step} blocs · glisse pour te déplacer, ＋/－ pour zoomer
       </p>
     </div>
@@ -229,7 +229,7 @@ function Marker({ pos, lit, shape, color, icon, label, sub, onEnter, onLeave, on
       }} />
       {lit && (
         <span style={{
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 10, whiteSpace: 'nowrap',
+          fontFamily: "'Space Mono',monospace", fontSize: 10, whiteSpace: 'nowrap',
           color, background: 'rgba(8,5,20,0.85)', border: `1px solid rgba(${rgb},0.55)`,
           borderRadius: 5, padding: '0 5px',
         }}>{icon} {label}</span>

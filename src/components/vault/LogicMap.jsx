@@ -78,7 +78,7 @@ export function LogicMap({ doc, categories, onOpenZone, compact = false }) {
               <text x="20" y={band.y + 22} fill={band.color} fontSize="13" fontWeight="700" fontFamily="Inter, sans-serif">
                 {band.name}
               </text>
-              <text x="20" y={band.y + 36} fill="rgba(180,170,200,0.6)" fontSize="10" fontFamily="JetBrains Mono, monospace">
+              <text x="20" y={band.y + 36} fill="rgba(180,170,200,0.6)" fontSize="10" fontFamily="Space Mono, monospace">
                 Y {band.yMin}–{band.yMax}
               </text>
 
@@ -108,7 +108,7 @@ export function LogicMap({ doc, categories, onOpenZone, compact = false }) {
                   </text>
                   {z.levels > 1 && (
                     <text x={z.x + z.w - 10} y={z.y + 19} fill="rgba(180,170,200,0.6)" fontSize="9"
-                      textAnchor="end" fontFamily="JetBrains Mono, monospace">
+                      textAnchor="end" fontFamily="Space Mono, monospace">
                       {z.levels} niv.
                     </text>
                   )}

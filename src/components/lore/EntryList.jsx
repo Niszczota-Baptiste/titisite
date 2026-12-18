@@ -56,7 +56,7 @@ export function EntryList({ entries, tags, filters, setFilters, onOpen, onCreate
         }}>+ Nouvelle entrée</button>
       </div>
 
-      <p style={{ color: MUTED, fontFamily: "'JetBrains Mono',monospace", fontSize: 11.5, margin: '0 0 10px' }}>
+      <p style={{ color: MUTED, fontFamily: "'Space Mono',monospace", fontSize: 11.5, margin: '0 0 10px' }}>
         {entries.length} entrée{entries.length > 1 ? 's' : ''}
       </p>
 
@@ -95,7 +95,7 @@ function EntryCard({ entry, onOpen }) {
         {entry.peupleName && <Chip color="#7be3a8">👥 {entry.peupleName}</Chip>}
         {entry.tags.map((t) => <Chip key={t.id} color={t.color}>{t.name}</Chip>)}
       </div>
-      <div style={{ display: 'flex', gap: 10, fontFamily: "'JetBrains Mono',monospace", fontSize: 10.5, color: MUTED }}>
+      <div style={{ display: 'flex', gap: 10, fontFamily: "'Space Mono',monospace", fontSize: 10.5, color: MUTED }}>
         <span>{hasCoords ? formatCoords(entry) : '— non localisée —'}</span>
         <span style={{ marginLeft: 'auto' }}>{formatDay(entry.discoveredAt || entry.updatedAt)}</span>
       </div>

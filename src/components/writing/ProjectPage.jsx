@@ -48,7 +48,7 @@ export function ProjectPage() {
       <ReaderNav crumbs={[{ label: project.title }]} />
       <div style={{ maxWidth: 1180, margin: '0 auto', padding: 'clamp(40px,7vh,84px) clamp(16px,5vw,56px) 120px' }}>
         <header style={{ marginBottom: 48 }}>
-          <p style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: `rgba(${rgb},0.75)`, letterSpacing: '2px', textTransform: 'uppercase', marginBottom: 14 }}>
+          <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 11, color: `rgba(${rgb},0.75)`, letterSpacing: '2px', textTransform: 'uppercase', marginBottom: 14 }}>
             Univers
           </p>
           <h1 style={{ fontFamily: "'Georgia',serif", fontSize: 'clamp(36px,5.5vw,64px)', fontWeight: 700, color: '#ede8f8', letterSpacing: '-1.5px', lineHeight: 1.05, marginBottom: 12 }}>

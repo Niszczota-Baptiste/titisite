@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { useCodex } from '../hooks/useCodex';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { Login } from '../components/admin/Login';
+import { AppCrumb, AppFrame, AppMessage } from '../site/AppFrame';
 import { Modal } from '../components/project/shared';
 import { customCatalogEntries } from '../data/minefieldCatalog';
 import { ChainGraph } from '../components/quests/ChainGraph';
@@ -17,7 +18,16 @@ import { QuestList } from '../components/quests/QuestList';
 import { ReputationView } from '../components/quests/ReputationView';
 import { ACC, ACC_RGB, CRIMSON, GOLD, INK, MUTED } from '../components/quests/theme';
 
+// Cadre v5 de l'espace connecté, teinté d'or (src/site/AppFrame.jsx).
 export default function Quetes() {
+  return (
+    <AppFrame width="full" area="project" label="Nostra · Minefield" crumbs={<AppCrumb>📜 Quêtes</AppCrumb>} accentRgb="232,200,106">
+      <QuetesGate />
+    </AppFrame>
+  );
+}
+
+function QuetesGate() {
   const { user, loading } = useAuth();
   usePageMeta('Quêtes');
 
@@ -29,11 +39,10 @@ export default function Quetes() {
   }
   if (!user.canViewQuests) {
     return (
-      <div style={fullScreen}>
-        <h1 style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 22, fontWeight: 700, color: INK }}>Accès refusé</h1>
-        <p style={{ color: MUTED }}>Ton compte n'a pas accès au journal de quêtes.</p>
-        <Link to="/" style={{ color: ACC, textDecoration: 'none', marginTop: 12 }}>← Retour</Link>
-      </div>
+      <AppMessage title="Accès refusé">
+        <p>Ton compte n&apos;a pas accès au journal de quêtes.</p>
+        <p style={{ marginTop: 14 }}><Link to="/project">← Espace projet</Link></p>
+      </AppMessage>
     );
   }
   return <QuestsApp user={user} />;
@@ -151,7 +160,7 @@ function QuestsApp({ user }) {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'radial-gradient(circle at 50% -10%, #17102e, #070512 60%)', paddingBottom: 60 }}>
+    <div style={{ paddingBottom: 60 }}>
       <Banner backSlug={fromProject} />
 
       <div style={{ maxWidth: 1180, margin: '0 auto', padding: '0 20px' }}>
@@ -271,7 +280,7 @@ function Banner({ backSlug }) {
       }} />
       <div style={{ position: 'relative', maxWidth: 1180, margin: '0 auto', padding: '34px 20px 26px', display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 220 }}>
-          <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 12, letterSpacing: '3px', textTransform: 'uppercase', color: GOLD }}>
+          <div style={{ fontFamily: "'Space Mono',monospace", fontSize: 12, letterSpacing: '3px', textTransform: 'uppercase', color: GOLD }}>
             Nostra · Minefield
           </div>
           <h1 style={{ margin: '4px 0 0', fontFamily: "'Space Grotesk',sans-serif", fontSize: 34, fontWeight: 800, color: INK, letterSpacing: '-0.5px', textShadow: `0 2px 20px rgba(${ACC_RGB},0.3)` }}>
@@ -292,7 +301,6 @@ function Banner({ backSlug }) {
               }}
             >⛏️ ← Retour au projet</Link>
           )}
-          <Link to="/" style={{ color: MUTED, textDecoration: 'none', fontFamily: "'Inter',sans-serif", fontSize: 13 }}>← Site</Link>
         </div>
       </div>
     </div>
@@ -300,6 +308,6 @@ function Banner({ backSlug }) {
 }
 
 const fullScreen = {
-  minHeight: '100vh', background: '#070512', display: 'flex', flexDirection: 'column',
+  minHeight: '60vh', display: 'flex', flexDirection: 'column',
   alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 20, color: INK,
 };

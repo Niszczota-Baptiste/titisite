@@ -94,7 +94,7 @@ export function ChainGraph({ graph, done = {}, onOpen }) {
                 borderRadius: 10, color: INK,
               }}
             >
-              <span style={{ fontSize: 10, fontWeight: 700, color: isDone ? '#7be3a8' : occ.color, fontFamily: "'JetBrains Mono',monospace" }}>
+              <span style={{ fontSize: 10, fontWeight: 700, color: isDone ? '#7be3a8' : occ.color, fontFamily: "'Space Mono',monospace" }}>
                 {occ.icon} {occ.short}{n.chainRank ? ` · ${n.chainRank}` : ''}{isDone ? ' · ✓' : ''}
               </span>
               <span style={{

@@ -181,7 +181,7 @@ export function MapImageImport({ size, waterLevel, biomeOptions, onImport }) {
           {busy ? 'Analyse…' : '🖼 Choisir une image…'}
         </Button>
         {fileName && (
-          <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: 'rgba(180,170,200,0.7)' }}>{fileName}</span>
+          <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 11, color: 'rgba(180,170,200,0.7)' }}>{fileName}</span>
         )}
         <span style={{ flex: 1 }} />
         <Button variant="ghost" onClick={() => { setMapping(DEFAULT_BIOME_MAP.map((r) => ({ ...r }))); setErr(''); }}>

@@ -489,7 +489,7 @@ export function RaritiesManager({ rarities, onChanged, onClose }) {
             background: 'rgba(20,14,38,0.5)', border: '1px solid rgba(80,50,130,0.22)',
             borderRadius: 8, padding: 8, borderLeft: `3px solid ${r.couleur}`,
           }}>
-            <span style={{ color: MUTED, fontFamily: "'JetBrains Mono',monospace", fontSize: 11, width: 20 }}>{i + 1}</span>
+            <span style={{ color: MUTED, fontFamily: "'Space Mono',monospace", fontSize: 11, width: 20 }}>{i + 1}</span>
             <Input value={r.nom} style={{ flex: 1, minWidth: 120 }}
               onChange={(e) => run(() => api.quests.rarities.update(r.id, { ...r, nom: e.target.value }))} />
             <input type="color" value={r.couleur} aria-label={`Couleur de ${r.nom}`}
@@ -571,7 +571,7 @@ export function SetsManager({ sets, factions = [], quests = [], items = [], onCh
               onChange={(e) => run(() => api.quests.sets.update(se.id, { ...se, taille: e.target.value }))}
               style={{ width: 74 }} />
             <span style={{
-              fontFamily: "'JetBrains Mono',monospace", fontSize: 11.5, minWidth: 78,
+              fontFamily: "'Space Mono',monospace", fontSize: 11.5, minWidth: 78,
               color: se.taille && se.membres >= se.taille ? '#7be3a8' : MUTED,
             }}>
               {se.membres} documenté{se.membres > 1 ? 's' : ''}

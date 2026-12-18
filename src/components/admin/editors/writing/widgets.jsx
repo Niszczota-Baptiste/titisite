@@ -115,7 +115,7 @@ export function MarkdownField({ value, onChange, characters = [], glossary = [],
         style={{
           width: '100%', background: 'rgba(8,5,18,0.8)', border: '1px solid rgba(80,50,130,0.28)',
           borderRadius: 8, padding: '12px 14px', color: '#ede8f8', outline: 'none',
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 13, lineHeight: 1.7, resize: 'vertical',
+          fontFamily: "'Space Mono',monospace", fontSize: 13, lineHeight: 1.7, resize: 'vertical',
         }}
         onFocus={(e) => (e.target.style.borderColor = ACC)}
         onBlur={(e) => (e.target.style.borderColor = 'rgba(80,50,130,0.28)')}

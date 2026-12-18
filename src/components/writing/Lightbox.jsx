@@ -53,7 +53,7 @@ export function Lightbox({ items, index, onClose, onNavigate }) {
         style={{ maxWidth: '92vw', maxHeight: '82vh', objectFit: 'contain', borderRadius: 10, boxShadow: '0 24px 80px rgba(0,0,0,0.6)' }}
       />
       <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 16, textAlign: 'center', maxWidth: 680 }}>
-        <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 10.5, color: 'rgba(201,168,232,0.7)', letterSpacing: '1px', textTransform: 'uppercase' }}>
+        <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 10.5, color: 'rgba(201,168,232,0.7)', letterSpacing: '1px', textTransform: 'uppercase' }}>
           {TYPE_LABEL[item.type] || item.type}{items.length > 1 ? ` · ${index + 1}/${items.length}` : ''}
         </span>
         {item.caption && (

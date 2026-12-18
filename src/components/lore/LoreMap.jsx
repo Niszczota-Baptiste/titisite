@@ -280,7 +280,7 @@ export function LoreMap({
               onChange={(e) => setImgOpacity(+e.target.value)} style={{ accentColor: ACC, width: 70 }} />
           </label>
         )}
-        <span style={{ marginLeft: 'auto', fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: MUTED }}>
+        <span style={{ marginLeft: 'auto', fontFamily: "'Space Mono',monospace", fontSize: 11, color: MUTED }}>
           {mode === 'origin' && '🧭 clique un point (ou le vide) pour poser l\'origine'}
           {mode === 'measure' && '📏 deux clics = une distance'}
           {mode === 'add' && '➕ clique l\'emplacement de la nouvelle entrée'}
@@ -347,7 +347,7 @@ export function LoreMap({
                 border: lit ? `2px solid ${GOLD}` : `1px dashed rgba(${ACC_RGB},${filled ? 0.25 : 0.45})`,
                 background: lit ? `rgba(${hexToRgb(GOLD)},0.18)` : 'transparent',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontFamily: "'JetBrains Mono',monospace", fontSize: 10,
+                fontFamily: "'Space Mono',monospace", fontSize: 10,
                 color: lit ? GOLD : `rgba(${ACC_RGB},0.6)`,
               }}
             >
@@ -395,7 +395,7 @@ export function LoreMap({
           <span key={`lb${s.id}`} style={{
             position: 'absolute', ...pos(s.points[0][0], s.points[0][1]),
             transform: 'translate(6px, -110%)', pointerEvents: 'none',
-            fontFamily: "'JetBrains Mono',monospace", fontSize: 10, whiteSpace: 'nowrap',
+            fontFamily: "'Space Mono',monospace", fontSize: 10, whiteSpace: 'nowrap',
             color: s.color, background: 'rgba(6,12,9,0.82)',
             border: `1px solid rgba(${hexToRgb(s.color)},0.5)`, borderRadius: 5, padding: '0 5px',
           }}>✏ {s.name}</span>
@@ -423,7 +423,7 @@ export function LoreMap({
                     stroke={cardinal ? `rgba(${hexToRgb(GOLD)},0.55)` : `rgba(${hexToRgb(GOLD)},0.28)`}
                     strokeWidth={cardinal ? 1.4 : 1} strokeDasharray={cardinal ? '' : '5 5'} />
                   <text x={`${lp.left}%`} y={`${lp.top}%`} fill={GOLD} fontSize="11"
-                    fontFamily="'JetBrains Mono',monospace" textAnchor="middle" opacity="0.85">{label}</text>
+                    fontFamily="'Space Mono',monospace" textAnchor="middle" opacity="0.85">{label}</text>
                 </g>
               );
             })}
@@ -446,7 +446,7 @@ export function LoreMap({
                         stroke="#7bd3e8" strokeWidth="1.6" strokeDasharray="7 4" />
                       <circle cx={`${b.left}%`} cy={`${b.top}%`} r="4" fill="#7bd3e8" />
                       <text x={`${mid.left}%`} y={`${mid.top - 1.5}%`} fill="#7bd3e8" fontSize="12.5" fontWeight="700"
-                        fontFamily="'JetBrains Mono',monospace" textAnchor="middle"
+                        fontFamily="'Space Mono',monospace" textAnchor="middle"
                         style={{ paintOrder: 'stroke', stroke: 'rgba(5,10,8,0.9)', strokeWidth: 4 }}>
                         {Math.round(measureDistance(measure.a, measure.b))} blocs
                       </text>
@@ -492,7 +492,7 @@ export function LoreMap({
         )}
       </div>
 
-      <p style={{ textAlign: 'center', marginTop: 8, color: MUTED, fontFamily: "'JetBrains Mono',monospace", fontSize: 11 }}>
+      <p style={{ textAlign: 'center', marginTop: 8, color: MUTED, fontFamily: "'Space Mono',monospace", fontSize: 11 }}>
         centre X {Math.round(view.cx)} / Z {Math.round(view.cz)} · grille {step} blocs
         {atlasLayer.length > 0 && ` · atlas ${atlasLayer.length}`}
         {detailLayer.length > 0 && ` · détail ${detailLayer.length}`}
@@ -558,7 +558,7 @@ function Marker({ p, pos, lit, ringInfo, onEnter, onLeave, onClick }) {
       )}
       {(lit || aligned) && (
         <span style={{
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 10, whiteSpace: 'nowrap',
+          fontFamily: "'Space Mono',monospace", fontSize: 10, whiteSpace: 'nowrap',
           color: aligned && !lit ? GOLD : t.color, background: 'rgba(6,12,9,0.88)',
           border: `1px solid rgba(${hexToRgb(aligned && !lit ? GOLD : t.color)},0.55)`,
           borderRadius: 5, padding: '0 5px',

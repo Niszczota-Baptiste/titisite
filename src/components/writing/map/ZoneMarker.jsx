@@ -85,7 +85,7 @@ export function ZoneMarker({
               transform: 'translateY(-6px)', textAlign: 'left',
             }}>
               {zone.category && (
-                <p style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 9, letterSpacing: '1.5px', textTransform: 'uppercase', color: `rgba(${rgb},0.85)`, margin: '0 0 5px' }}>{zone.category}</p>
+                <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 9, letterSpacing: '1.5px', textTransform: 'uppercase', color: `rgba(${rgb},0.85)`, margin: '0 0 5px' }}>{zone.category}</p>
               )}
               <p style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 14.5, fontWeight: 700, color: '#ede8f8', margin: 0 }}>{zone.title}</p>
               {zone.description && (
@@ -95,7 +95,7 @@ export function ZoneMarker({
                 }}>{zone.description}</p>
               )}
               {zone.stats && (
-                <p style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 9.5, color: 'rgba(180,170,200,0.7)', margin: '7px 0 0' }}>
+                <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 9.5, color: 'rgba(180,170,200,0.7)', margin: '7px 0 0' }}>
                   {zone.stats.chapters > 0 && `${zone.stats.chapters} chapitre${zone.stats.chapters > 1 ? 's' : ''} · `}
                   {zone.stats.readingMin > 0 && `${zone.stats.readingMin} min de lecture`}
                 </p>
@@ -103,7 +103,7 @@ export function ZoneMarker({
             </div>
           ) : (
             <div style={{
-              fontFamily: "'JetBrains Mono',monospace", fontSize: 11, letterSpacing: '0.5px',
+              fontFamily: "'Space Mono',monospace", fontSize: 11, letterSpacing: '0.5px',
               color: lit ? accent : 'rgba(232,228,248,0.82)', whiteSpace: 'nowrap',
               textShadow: '0 2px 10px rgba(0,0,0,0.9)', padding: '2px 8px',
               background: 'rgba(8,5,20,0.55)', borderRadius: 8,

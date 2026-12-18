@@ -18,6 +18,7 @@ import { VillagersTab } from '../components/project/Villagers';
 import { SketchesTab } from '../components/project/Sketches';
 import { DiscussionsTab } from '../components/project/Discussions';
 import { useWorkspace } from '../hooks/useWorkspace';
+import { AppFrame, AppLoading, AppMessage } from '../site/AppFrame';
 
 // L'onglet d'atterrissage dépend du projet : « resume » pour un projet
 // 100 % Minecraft, « overview » sinon. Rendu sous ProjectLayout, donc le
@@ -39,33 +40,21 @@ export default function Project() {
   const { user, loading, isMember } = useAuth();
   useEffect(() => { document.body.style.cursor = ''; }, []);
 
-  if (loading) {
-    return (
-      <div style={{
-        minHeight: '100vh', background: '#050511',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        color: 'rgba(180,170,200,0.5)', fontFamily: "'Inter',sans-serif", fontSize: 13,
-      }}>Chargement…</div>
-    );
-  }
+  if (loading) return <AppLoading />;
   if (!user) {
-    return <Login title="Espace projet" subtitle="Réservé aux membres du projet." />;
+    return (
+      <AppFrame bare label="espace projet">
+        <Login title="Espace projet" subtitle="Réservé aux membres du projet." />
+      </AppFrame>
+    );
   }
   if (!isMember) {
     return (
-      <div style={{
-        minHeight: '100vh', background: '#050511',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        flexDirection: 'column', gap: 12,
-        color: '#ede8f8', fontFamily: "'Inter',sans-serif",
-      }}>
-        <h1 style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 22, fontWeight: 700 }}>
-          Accès refusé
-        </h1>
-        <p style={{ color: 'rgba(180,170,200,0.6)', fontSize: 13 }}>
-          Ton compte n'a pas accès à l'espace projet.
-        </p>
-      </div>
+      <AppFrame label="espace projet">
+        <AppMessage title="Accès refusé">
+          <p>Ton compte n&apos;a pas accès à l&apos;espace projet.</p>
+        </AppMessage>
+      </AppFrame>
     );
   }
 

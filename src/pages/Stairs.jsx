@@ -5,6 +5,8 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Login } from '../components/admin/Login';
+import { projectLinks } from '../components/project/ProjectLayout';
+import { AppCrumb, AppFrame, AppMessage } from '../site/AppFrame';
 import { ACC, ACC_RGB, Button, Field, Input, Textarea } from '../components/admin/ui';
 import { useConfirm } from '../ui/ConfirmProvider';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -13,7 +15,18 @@ const EVEN_COLOR = '#7be3a8';   // pair
 const ODD_COLOR  = '#e89bd1';   // impair
 const BIG_RING   = '#ffd166';   // grandes marches accent
 
+// Cadre v5 de l'espace connecté (src/site/AppFrame.jsx), avec les raccourcis
+// des membres comme sur l'accueil des projets.
 export default function Stairs() {
+  const { user } = useAuth();
+  return (
+    <AppFrame width={1200} area="project" label="espace projet" home="/project" links={projectLinks(user)} crumbs={<AppCrumb>Escaliers</AppCrumb>}>
+      <StairsGate />
+    </AppFrame>
+  );
+}
+
+function StairsGate() {
   const { user, loading } = useAuth();
 
   if (loading) {
@@ -28,20 +41,16 @@ export default function Stairs() {
   }
   if (!user.canViewStairs) {
     return (
-      <div style={fullScreen}>
-        <h1 style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 22, fontWeight: 700, marginBottom: 8 }}>
-          Accès refusé
-        </h1>
-        <p style={muted}>Ton compte n'a pas accès à la section escaliers.</p>
-        <Link to="/" style={{ color: ACC, textDecoration: 'none', marginTop: 12 }}>← Retour</Link>
-      </div>
+      <AppMessage title="Accès refusé">
+        <p>Ton compte n&apos;a pas accès à la section escaliers.</p>
+        <p style={{ marginTop: 14 }}><Link to="/project">← Espace projet</Link></p>
+      </AppMessage>
     );
   }
   return <StairsApp />;
 }
 
 function StairsApp() {
-  const { user, logout, isAdmin } = useAuth();
   const confirm = useConfirm();
   const mobile = useIsMobile(720);
 
@@ -100,14 +109,9 @@ function StairsApp() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#050511', color: '#ede8f8', fontFamily: "'Inter',sans-serif" }}>
-      <Header user={user} logout={logout} isAdmin={isAdmin} mobile={mobile} />
-
-      <main style={{
-        maxWidth: 1200, margin: '0 auto',
-        padding: mobile
-          ? '14px 14px 110px'
-          : '28px clamp(16px,4vw,32px) 80px',
+    <div style={{ color: '#ede8f8', fontFamily: "'Inter',sans-serif" }}>
+      <div style={{
+        paddingBottom: mobile ? 60 : 8,
         display: 'grid', gap: mobile ? 14 : 22,
       }}>
         <div style={{
@@ -164,7 +168,7 @@ function StairsApp() {
             onCancel={() => setEditing(null)}
           />
         )}
-      </main>
+      </div>
 
       {mobile && editing === null && (
         <button type="button"
@@ -176,101 +180,6 @@ function StairsApp() {
         </button>
       )}
     </div>
-  );
-}
-
-function Header({ user, logout, isAdmin, mobile }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => { if (!mobile) setMenuOpen(false); }, [mobile]);
-
-  const links = (
-    <>
-      <Link to="/project" style={navLinkStyle} onClick={() => setMenuOpen(false)}>Projets</Link>
-      {isAdmin && (
-        <Link to="/admin" style={navLinkStyle} onClick={() => setMenuOpen(false)}>Admin</Link>
-      )}
-      <Link to="/" style={navLinkStyle} onClick={() => setMenuOpen(false)}>↗ Site</Link>
-      <Button variant="ghost" onClick={logout}>Déconnexion</Button>
-    </>
-  );
-
-  return (
-    <>
-      <header style={{
-        position: 'sticky', top: 0, zIndex: 30,
-        background: 'rgba(5,5,17,0.92)',
-        backdropFilter: 'blur(20px) saturate(1.6)',
-        borderBottom: '1px solid rgba(120,80,200,0.14)',
-        padding: mobile ? '12px 14px' : '14px 32px',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        gap: 10,
-      }}>
-        <Link to="/" style={{
-          fontFamily: "'Space Grotesk',sans-serif", fontWeight: 700,
-          fontSize: mobile ? 15 : 17, letterSpacing: '-0.3px',
-          color: '#ede8f8', textDecoration: 'none',
-        }}>
-          Baptiste<span style={{ color: ACC }}>.</span>
-        </Link>
-
-        {mobile ? (
-          <button type="button"
-            onClick={() => setMenuOpen((o) => !o)}
-            aria-label="Menu"
-            style={{
-              background: 'none', border: '1px solid rgba(80,50,130,0.28)',
-              borderRadius: 8, padding: '8px 10px', cursor: 'pointer',
-              color: menuOpen ? ACC : 'rgba(232,228,248,0.85)',
-              display: 'inline-flex', alignItems: 'center', gap: 6,
-            }}
-          >
-            <svg width="18" height="14" viewBox="0 0 18 14" fill="none">
-              <line x1="1" y1="2"  x2="17" y2="2"  stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-              <line x1="1" y1="7"  x2="17" y2="7"  stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-              <line x1="1" y1="12" x2="17" y2="12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-            </svg>
-          </button>
-        ) : (
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <span style={{ fontSize: 12, color: 'rgba(180,170,200,0.55)' }}>
-              {user.name || user.email}
-              <span style={{
-                fontSize: 9, marginLeft: 8, padding: '1px 6px', borderRadius: 3,
-                background: user.role === 'admin' ? `rgba(${ACC_RGB},0.12)` : 'rgba(60,40,100,0.25)',
-                color: user.role === 'admin' ? ACC : 'rgba(180,170,200,0.7)',
-                letterSpacing: '0.5px', textTransform: 'uppercase',
-              }}>{user.role}</span>
-            </span>
-            {links}
-          </div>
-        )}
-      </header>
-
-      {mobile && menuOpen && (
-        <div style={{
-          position: 'sticky', top: 54, zIndex: 25,
-          background: 'rgba(8,5,18,0.98)',
-          borderBottom: '1px solid rgba(60,40,100,0.18)',
-          padding: '12px 14px',
-          display: 'flex', flexDirection: 'column', gap: 8,
-          backdropFilter: 'blur(20px)',
-        }}>
-          <div style={{
-            fontSize: 12, color: 'rgba(180,170,200,0.7)',
-            paddingBottom: 8, borderBottom: '1px solid rgba(60,40,100,0.18)',
-          }}>
-            {user.name || user.email}
-            <span style={{
-              fontSize: 9, marginLeft: 8, padding: '1px 6px', borderRadius: 3,
-              background: user.role === 'admin' ? `rgba(${ACC_RGB},0.12)` : 'rgba(60,40,100,0.25)',
-              color: user.role === 'admin' ? ACC : 'rgba(180,170,200,0.7)',
-              letterSpacing: '0.5px', textTransform: 'uppercase',
-            }}>{user.role}</span>
-          </div>
-          {links}
-        </div>
-      )}
-    </>
   );
 }
 
@@ -1077,15 +986,10 @@ function humanize(err) {
 // ── styles ──
 const muted = { color: 'rgba(180,170,200,0.6)', fontFamily: "'Inter',sans-serif", fontSize: 13 };
 const fullScreen = {
-  minHeight: '100vh', background: '#050511',
+  minHeight: '60vh',
   display: 'flex', alignItems: 'center', justifyContent: 'center',
   flexDirection: 'column', gap: 8, color: '#ede8f8', fontFamily: "'Inter',sans-serif",
   padding: 24, textAlign: 'center',
-};
-const navLinkStyle = {
-  color: 'rgba(180,170,200,0.7)', textDecoration: 'none',
-  fontSize: 13, padding: '8px 14px',
-  border: '1px solid rgba(80,50,130,0.28)', borderRadius: 8,
 };
 const selectStyle = {
   width: '100%', background: 'rgba(14,8,32,0.72)',

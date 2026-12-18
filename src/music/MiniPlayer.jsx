@@ -82,7 +82,7 @@ export function MiniPlayer() {
           {currentTrack?.title || '—'}
         </p>
         <p style={{
-          fontFamily: "'JetBrains Mono',monospace", fontSize: 10,
+          fontFamily: "'Space Mono',monospace", fontSize: 10,
           color: 'var(--text-3, rgba(180,170,200,0.55))', marginTop: 1,
           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
         }}>

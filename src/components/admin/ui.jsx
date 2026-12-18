@@ -1,16 +1,20 @@
 export const ACC = '#c9a8e8';
 export const ACC_RGB = '201,168,232';
 
+// Les valeurs var(--app-x, …) prennent l'habit v5 dans le cadre de l'espace
+// connecté (src/site/AppFrame.jsx + app.css) ; ailleurs (Playlist, V.I.E.) la
+// variable n'existe pas et la valeur de repli — l'ancien habit — s'applique.
 export const box = {
-  background: 'rgba(14,9,28,0.72)',
-  border: '1px solid rgba(80,50,130,0.24)',
-  borderRadius: 12,
+  background: 'var(--app-panel, rgba(14,9,28,0.72))',
+  border: '1px solid var(--app-line, rgba(80,50,130,0.24))',
+  borderRadius: 'var(--app-r, 12px)',
+  boxShadow: 'var(--app-shadow, none)',
   padding: 20,
 };
 
 export const label = {
   display: 'block',
-  fontFamily: "'Inter',sans-serif",
+  fontFamily: "var(--app-ui, 'Inter', sans-serif)",
   fontSize: 11,
   color: 'rgba(180,170,200,0.7)',
   letterSpacing: '1px',
@@ -19,18 +23,29 @@ export const label = {
   fontWeight: 600,
 };
 
+const LINE_2 = 'var(--app-line-2, rgba(80,50,130,0.24))';
+
 export const inputStyle = {
   width: '100%',
-  background: 'rgba(14,8,32,0.72)',
-  border: '1px solid rgba(80,50,130,0.24)',
-  borderRadius: 8,
+  background: 'var(--app-input, rgba(14,8,32,0.72))',
+  border: `1px solid ${LINE_2}`,
+  borderRadius: 'var(--app-r-sm, 8px)',
   padding: '10px 12px',
   color: '#ede8f8',
   fontFamily: "'Inter',sans-serif",
   fontSize: 13.5,
   outline: 'none',
   resize: 'vertical',
-  transition: 'border-color 0.15s',
+  transition: 'border-color 0.15s, box-shadow 0.15s',
+};
+
+const focusOn = (e) => {
+  e.target.style.borderColor = ACC;
+  e.target.style.boxShadow = 'var(--app-focus, none)';
+};
+const focusOff = (e) => {
+  e.target.style.borderColor = LINE_2;
+  e.target.style.boxShadow = '';
 };
 
 export function Field({ label: lbl, children }) {
@@ -47,8 +62,8 @@ export function Input(props) {
     <input
       {...props}
       style={{ ...inputStyle, ...(props.style || {}) }}
-      onFocus={(e) => (e.target.style.borderColor = ACC)}
-      onBlur={(e) => (e.target.style.borderColor = 'rgba(80,50,130,0.24)')}
+      onFocus={focusOn}
+      onBlur={focusOff}
     />
   );
 }
@@ -59,8 +74,8 @@ export function Textarea(props) {
       rows={3}
       {...props}
       style={{ ...inputStyle, minHeight: 80, ...(props.style || {}) }}
-      onFocus={(e) => (e.target.style.borderColor = ACC)}
-      onBlur={(e) => (e.target.style.borderColor = 'rgba(80,50,130,0.24)')}
+      onFocus={focusOn}
+      onBlur={focusOff}
     />
   );
 }
@@ -68,7 +83,7 @@ export function Textarea(props) {
 export function Button({ variant = 'primary', children, style, ...rest }) {
   const base = {
     border: 'none',
-    borderRadius: 8,
+    borderRadius: 'var(--app-r-sm, 8px)',
     padding: '8px 14px',
     fontFamily: "'Space Grotesk',sans-serif",
     fontSize: 13,
@@ -79,9 +94,9 @@ export function Button({ variant = 'primary', children, style, ...rest }) {
   const variants = {
     primary: { background: ACC, color: '#08051a' },
     ghost: {
-      background: 'transparent',
+      background: 'var(--app-ghost-bg, transparent)',
       color: 'rgba(232,228,248,0.75)',
-      border: '1px solid rgba(80,50,130,0.32)',
+      border: '1px solid var(--app-line-2, rgba(80,50,130,0.32))',
     },
     danger: {
       background: 'transparent',
@@ -104,7 +119,7 @@ export function LocalizedField({ label: lbl, value = {}, onChange, multiline = f
         {['fr', 'en', 'ko'].map((l) => (
           <div key={l} style={{ display: 'grid', gridTemplateColumns: '32px 1fr', gap: 8, alignItems: 'start' }}>
             <span style={{
-              fontFamily: 'monospace', fontSize: 10, color: ACC,
+              fontFamily: "var(--app-mono, monospace)", fontSize: 10, color: ACC,
               padding: '6px 0', letterSpacing: '1px',
             }}>
               {l.toUpperCase()}

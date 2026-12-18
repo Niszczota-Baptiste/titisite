@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { useCodex } from '../hooks/useCodex';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { Login } from '../components/admin/Login';
+import { AppCrumb, AppFrame, AppMessage } from '../site/AppFrame';
 import { Modal } from '../components/project/shared';
 import { BalanceTab } from '../components/items/BalanceTab';
 import { CmdTab } from '../components/items/CmdTab';
@@ -25,7 +26,16 @@ import {
 // dernier point supposant qu'on puisse dire si un item est équilibré ou non,
 // d'où l'onglet Équilibrage et le Référentiel qui règle son barème.
 
+// Cadre v5 de l'espace connecté, teinté d'or (src/site/AppFrame.jsx).
 export default function Items() {
+  return (
+    <AppFrame width="full" area="project" label="Minefield" crumbs={<AppCrumb>🧪 Items customs</AppCrumb>} accentRgb="232,200,106">
+      <ItemsGate />
+    </AppFrame>
+  );
+}
+
+function ItemsGate() {
   const { user, loading } = useAuth();
   usePageMeta('Items customs Minefield');
 
@@ -35,13 +45,10 @@ export default function Items() {
   }
   if (!user.canViewItems) {
     return (
-      <div style={plein}>
-        <h1 style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 22, fontWeight: 700, color: INK }}>
-          Accès refusé
-        </h1>
-        <p style={{ color: MUTED }}>Ton compte n'a pas accès à la base des items customs.</p>
-        <Link to="/" style={{ color: ACC, textDecoration: 'none', marginTop: 12 }}>← Retour</Link>
-      </div>
+      <AppMessage title="Accès refusé">
+        <p>Ton compte n&apos;a pas accès à la base des items customs.</p>
+        <p style={{ marginTop: 14 }}><Link to="/project">← Espace projet</Link></p>
+      </AppMessage>
     );
   }
   return <ItemsApp user={user} />;
@@ -128,7 +135,7 @@ function ItemsApp({ user }) {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: '#050511', paddingBottom: 60 }}>
+    <div style={{ paddingBottom: 60 }}>
       <header style={{
         padding: '22px 20px 0', maxWidth: 1280, margin: '0 auto',
       }}>
@@ -257,7 +264,6 @@ function ItemsApp({ user }) {
 }
 
 const plein = {
-  minHeight: '100vh', background: '#050511', display: 'flex', flexDirection: 'column',
+  minHeight: '60vh', display: 'flex', flexDirection: 'column',
   alignItems: 'center', justifyContent: 'center', gap: 8, padding: 20,
-  boxShadow: `inset 0 0 200px rgba(${ACC_RGB},0.05)`,
 };

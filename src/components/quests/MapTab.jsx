@@ -121,7 +121,7 @@ export function MapTab({ canEdit, onOpenQuest }) {
                 >
                   <div style={{ fontWeight: 700, fontSize: 13.5 }}>{cat.icon} {p.label}</div>
                   <div style={{ fontSize: 11.5, color: MUTED, marginTop: 2 }}>
-                    {cat.label} · <span style={{ fontFamily: "'JetBrains Mono',monospace" }}>X {p.x} Y {p.y} Z {p.z}</span>
+                    {cat.label} · <span style={{ fontFamily: "'Space Mono',monospace" }}>X {p.x} Y {p.y} Z {p.z}</span>
                   </div>
                   {p.note && <div style={{ fontSize: 11.5, color: 'rgba(200,192,216,0.8)', marginTop: 3 }}>{p.note}</div>}
                 </button>

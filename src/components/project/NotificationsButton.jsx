@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import { Icon } from '../../site/Icon';
 import { useToast } from '../../ui/ToastProvider';
 import {
   ACC, ACC_RGB, Button, ErrorBanner, Modal, muted,
@@ -11,8 +12,20 @@ const OPTIONS = [
   { value: 'weekly', label: 'Toutes les semaines',      hint: 'Récap hebdomadaire — moins de bruit.' },
 ];
 
-export function NotificationsButton({ style, compact = false }) {
+// `icon` : bouton rond de la barre du cadre v5 (espace connecté).
+export function NotificationsButton({ style, compact = false, icon = false }) {
   const [open, setOpen] = useState(false);
+  if (icon) {
+    return (
+      <>
+        <button type="button" className="bn-ibtn" onClick={() => setOpen(true)}
+          aria-label="Notifications email" title="Notifications email" style={style}>
+          <Icon name="bell" size={18} />
+        </button>
+        <NotificationsModal open={open} onClose={() => setOpen(false)} />
+      </>
+    );
+  }
   return (
     <>
       <button

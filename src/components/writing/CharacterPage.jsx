@@ -49,7 +49,7 @@ export function CharacterPage() {
               {character.name}
               {character.nameKr && <span style={{ marginLeft: 12, fontSize: '0.5em', color: `rgba(${rgb},0.75)`, fontFamily: "'Noto Sans KR','Inter',sans-serif" }}>{character.nameKr}</span>}
             </h1>
-            {character.role && <p style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 13, color: `rgba(${rgb},0.8)`, letterSpacing: '1px', marginTop: 8 }}>{character.role}</p>}
+            {character.role && <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 13, color: `rgba(${rgb},0.8)`, letterSpacing: '1px', marginTop: 8 }}>{character.role}</p>}
           </div>
         </header>
 

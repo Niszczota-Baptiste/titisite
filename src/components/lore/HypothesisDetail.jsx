@@ -72,7 +72,7 @@ export function HypothesisDetail({ hypothesis: h, entries, user, onEdit, onDelet
               color: meta.color, background: `rgba(${hexToRgb(meta.color)},0.13)`,
               border: `1px solid rgba(${hexToRgb(meta.color)},0.5)`,
             }}>{meta.label}</span>
-            <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: MUTED }}>
+            <span style={{ fontFamily: "'Space Mono',monospace", fontSize: 11, color: MUTED }}>
               confiance {h.confidence} % · ✔ {supports.length} / ✘ {contradicts.length}
               {h.authorName ? ` · ${h.authorName}` : ''}
             </span>

@@ -45,7 +45,7 @@ export function OverviewTab() {
       <ErrorBanner error={err} onDismiss={() => setErr(null)} />
 
       <Section title="Avancement">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 12, marginBottom: 14 }}>
           {[
             ['Backlog', counts.backlog, 'rgba(180,170,200,0.55)'],
             ['À faire', counts.todo,    '#e8a87c'],
@@ -97,7 +97,7 @@ export function OverviewTab() {
         )}
       </Section>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20 }}>
         <Section title="Prochaines réunions" actions={<Link to="../meetings" style={miniLink}>Voir tout →</Link>}>
           {upcoming.length === 0 ? (
             <p style={{ ...muted, fontSize: 12.5, padding: '12px 0' }}>Aucune réunion planifiée.</p>

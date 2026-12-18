@@ -215,7 +215,7 @@ export function WorldMapViewer({ worldmap, accent, characters, glossary, onNavig
 
   const selected = selectedId != null ? zones.find((z) => z.id === selectedId) : null;
   const blocksPerCell = world.terrain.blocksPerCell || 16;
-  const mono = { fontFamily: "'JetBrains Mono',monospace" };
+  const mono = { fontFamily: "'Space Mono',monospace" };
 
   return (
     <div
@@ -417,7 +417,7 @@ export function WorldAtlas({ worldmaps, accent, characters, glossary, onNavigate
               key={wm.id}
               onClick={() => setActive(i)}
               style={{
-                fontFamily: "'JetBrains Mono',monospace", fontSize: 11.5, cursor: 'pointer',
+                fontFamily: "'Space Mono',monospace", fontSize: 11.5, cursor: 'pointer',
                 background: i === active ? `rgba(${rgb},0.2)` : 'rgba(9,5,22,0.6)',
                 border: `1px solid rgba(${rgb},${i === active ? 0.6 : 0.25})`,
                 color: i === active ? accent : 'rgba(200,192,216,0.8)',

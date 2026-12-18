@@ -50,7 +50,7 @@ export function TimelineTab({ entries, onOpenEntry, onOpenHypothesis, refreshKey
             {/* colonne date + fil */}
             <div style={{ width: 92, textAlign: 'right', flexShrink: 0, position: 'relative' }}>
               {showDay && (
-                <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: ACC, paddingTop: 13 }}>
+                <div style={{ fontFamily: "'Space Mono',monospace", fontSize: 11, color: ACC, paddingTop: 13 }}>
                   {day}
                 </div>
               )}
@@ -103,7 +103,7 @@ function EntryItem({ item, onOpenEntry }) {
             style={{ fontSize: 10.5, color: MUTED }}>≈ ajout</span>
         )}
         {hasCoords && (
-          <span style={{ marginLeft: 'auto', fontFamily: "'JetBrains Mono',monospace", fontSize: 10.5, color: MUTED }}>
+          <span style={{ marginLeft: 'auto', fontFamily: "'Space Mono',monospace", fontSize: 10.5, color: MUTED }}>
             {formatCoords(e)}
           </span>
         )}

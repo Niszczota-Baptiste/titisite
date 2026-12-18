@@ -78,7 +78,7 @@ export function BooksEditor({ projectId }) {
               <div style={{ minWidth: 0 }}>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 3 }}>
                   <span style={{ width: 12, height: 12, borderRadius: 3, background: w.accentColor, flexShrink: 0, border: '1px solid rgba(255,255,255,0.15)' }} />
-                  <span style={{ fontSize: 10, color: ACC, background: `rgba(${ACC_RGB},0.12)`, border: `1px solid rgba(${ACC_RGB},0.3)`, padding: '1px 7px', borderRadius: 4, fontFamily: "'JetBrains Mono',monospace" }}>{w.type}</span>
+                  <span style={{ fontSize: 10, color: ACC, background: `rgba(${ACC_RGB},0.12)`, border: `1px solid rgba(${ACC_RGB},0.3)`, padding: '1px 7px', borderRadius: 4, fontFamily: "'Space Mono',monospace" }}>{w.type}</span>
                   <span style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 15, fontWeight: 700, color: '#ede8f8' }}>{w.title || '—'}</span>
                   <span style={{ fontFamily: 'monospace', fontSize: 10, color: `rgba(${ACC_RGB},0.8)`, background: `rgba(${ACC_RGB},0.1)`, padding: '2px 6px', borderRadius: 4 }}>{STATUS_LABEL[w.status]}</span>
                   {w.isPublished

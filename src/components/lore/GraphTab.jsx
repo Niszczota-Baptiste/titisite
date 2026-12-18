@@ -43,7 +43,7 @@ export function GraphTab({ onOpenEntry, onOpenHypothesis, refreshKey = 0 }) {
             style={{ accentColor: ACC, width: 14, height: 14 }} />
           Afficher aussi les nœuds isolés ({data.nodes.length - connected.size})
         </label>
-        <span style={{ marginLeft: 'auto', fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: MUTED }}>
+        <span style={{ marginLeft: 'auto', fontFamily: "'Space Mono',monospace", fontSize: 11, color: MUTED }}>
           ─ relation · ┄ preuve · glisse un nœud pour l'écarter
         </span>
       </div>

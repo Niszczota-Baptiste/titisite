@@ -127,7 +127,7 @@ function Ligne({ label, offre, unite, suffixe, onOpenQuest }) {
       <span style={{ minWidth: 132 }}>{label}</span>
       {offre ? (
         <>
-          <strong style={{ fontFamily: "'JetBrains Mono',monospace", color: GOLD }}>
+          <strong style={{ fontFamily: "'Space Mono',monospace", color: GOLD }}>
             {nb(offre.montant)} {unite}
           </strong>
           {offre.pnj && <span style={{ color: MUTED }}>chez {offre.pnj}</span>}
