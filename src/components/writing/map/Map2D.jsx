@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { labelStyle, pinStyle } from './paper';
+import { BUILDING_GLYPH } from './glyphs';
+import { themeOf } from './paper';
 import { paintParchment } from './parchment';
-import { PlaceCard } from './PaperUI';
+import { Glyph, PlaceCard } from './PaperUI';
 import { buildWorld } from './terrain';
 
 // 2D map, generated from the exact same world grids as the 3D view
 // (terrain.js and relief.js are three-free, so this mode never loads the 3D
-// chunk). The public map is drawn like a map in a novel — ink on parchment
-// (parchment.js); the admin brush editor keeps the per-cell painter
-// (paintWorld) for precise editing. Zones are crisp DOM buttons on top —
-// clickable, hoverable, accessible.
+// chunk). The public map is drawn like a map in a book, in the map's chosen
+// style — European parchment or Korean hanji (parchment.js, paper.js); the
+// admin brush editor keeps the per-cell painter (paintWorld) for precise
+// editing. Zones are crisp DOM buttons on top — each one an ink drawing of
+// its building (glyphs.js) — clickable, hoverable, accessible.
 
 const shadeHex = (hex, f) => {
   const n = parseInt(hex.slice(1), 16);
@@ -111,6 +113,7 @@ export function Map2D({
 }) {
   const canvas = useRef(null);
   const world = useMemo(() => buildWorld(map.terrain, map.biome, zones), [map.terrain, map.biome, zones]);
+  const th = themeOf(world.terrain);
 
   useEffect(() => {
     if (canvas.current) paintParchment(canvas.current, world, { px: 16, zones });
@@ -122,13 +125,13 @@ export function Map2D({
 
   return (
     <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '14px 0' }}>
-      {/* La feuille de parchemin posée sur le bureau */}
+      {/* La feuille posée sur le bureau */}
       <div style={{ position: 'relative', height: '100%', aspectRatio: '1', maxWidth: '100%' }}>
         <canvas
           ref={canvas}
           aria-hidden
           style={{
-            width: '100%', height: '100%', display: 'block', borderRadius: 3,
+            width: '100%', height: '100%', display: 'block', borderRadius: th.key === 'coree' ? 1 : 3,
             boxShadow: '0 2px 3px rgba(0,0,0,0.35), 0 26px 60px -18px rgba(0,0,0,0.75)',
           }}
         />
@@ -143,14 +146,15 @@ export function Map2D({
               onMouseLeave={() => onHover(null)}
               aria-label={`${z.title}${z.category ? ` (${z.category})` : ''}`}
               style={{
-                position: 'absolute', ...pos(z.x, z.z), transform: 'translate(-50%, -7px)',
-                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2,
+                position: 'absolute', ...pos(z.x, z.z), transform: 'translate(-50%, -40px)',
+                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: th.key === 'coree' ? 5 : 1,
                 background: 'none', border: 'none', cursor: dimmed ? 'default' : 'pointer',
                 opacity: dimmed ? 0.3 : 1, padding: 2, transition: 'opacity 0.25s',
+                zIndex: lit ? 3 : 1,
               }}
             >
-              <span style={pinStyle(lit, selectedId === z.id)} />
-              <span style={labelStyle(lit, 13.5)}>{z.title}</span>
+              <Glyph th={th} name={BUILDING_GLYPH[z.building] || 'tour'} lit={lit} size={44} />
+              <span style={th.ui.label(lit, 13.5)}>{z.title}</span>
             </button>
           );
         })}
@@ -159,7 +163,7 @@ export function Map2D({
         {hoveredId != null && selectedId == null && (() => {
           const z = zones.find((x) => x.id === hoveredId);
           if (!z || dimmedIds.has(z.id)) return null;
-          return <PlaceCard zone={z} style={{ position: 'absolute', ...pos(z.x, z.z), transform: 'translate(-50%, -125%)', zIndex: 5 }} />;
+          return <PlaceCard th={th} zone={z} style={{ position: 'absolute', ...pos(z.x, z.z), transform: 'translate(-50%, calc(-100% - 48px))', zIndex: 5 }} />;
         })()}
       </div>
     </div>

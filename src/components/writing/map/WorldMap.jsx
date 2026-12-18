@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMobile } from '../../../hooks/useIsMobile';
-import { DESK, DESK_EDGE, SERIF } from './paper';
+import { themeOf } from './paper';
 import { Map2D } from './Map2D';
 import { MapHud, zoneMatches } from './MapHud';
 import { ZonePanel } from './ZonePanel';
@@ -16,7 +16,7 @@ const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 // Heuristic render quality: small screens and low-core devices get fewer
-// particles/stars and a capped devicePixelRatio.
+// decor, smaller shadow maps and a capped devicePixelRatio.
 function detectQuality(isMobile) {
   const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
   return isMobile || cores <= 4 ? 'low' : 'high';
@@ -44,6 +44,8 @@ export function WritingWorldMap({ map, accent, characters = [], glossary = [], o
   };
 
   const zones = map.zones;
+  // Charte de la carte (européenne ou coréenne), choisie dans l'admin.
+  const th = themeOf(map.terrain);
 
   // Lazy mount: the WebGL context (and the three.js chunk) only spin up when
   // the map approaches the viewport.
@@ -77,13 +79,13 @@ export function WritingWorldMap({ map, accent, characters = [], glossary = [], o
       style={{
         position: 'relative', overflow: 'hidden', borderRadius: 14,
         height: isMobile ? 'min(74vh, 560px)' : 'clamp(440px, 64vh, 700px)',
-        border: `1px solid ${DESK_EDGE}`,
-        background: DESK,
+        border: `1px solid ${th.ui.deskEdge}`,
+        background: th.ui.desk,
         boxShadow: '0 24px 80px rgba(0,0,0,0.5)',
       }}
     >
       {mode === '3d' && visible && (
-        <Suspense fallback={<Loading />}>
+        <Suspense fallback={<Loading th={th} />}>
           <MapScene
             zones={zones}
             biomeKey={map.biome}
@@ -100,7 +102,7 @@ export function WritingWorldMap({ map, accent, characters = [], glossary = [], o
           />
         </Suspense>
       )}
-      {mode === '3d' && !visible && <Loading />}
+      {mode === '3d' && !visible && <Loading th={th} />}
       {mode === '2d' && (
         <Map2D
           map={map}
@@ -114,6 +116,7 @@ export function WritingWorldMap({ map, accent, characters = [], glossary = [], o
       )}
 
       <MapHud
+        th={th}
         zones={zones}
         matching={matching}
         search={search}
@@ -129,6 +132,7 @@ export function WritingWorldMap({ map, accent, characters = [], glossary = [], o
 
       {selected && (
         <ZonePanel
+          th={th}
           zone={selected}
           characters={characters}
           glossary={glossary}
@@ -151,7 +155,8 @@ export function WritingWorldMap({ map, accent, characters = [], glossary = [], o
   );
 }
 
-function Loading() {
+function Loading({ th }) {
+  const { paper, serif, loading } = th.ui;
   return (
     <div style={{
       position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
@@ -159,12 +164,12 @@ function Loading() {
     }}>
       <div style={{
         width: 34, height: 34, borderRadius: '50%',
-        border: '2px solid rgba(233,218,187,0.18)', borderTopColor: '#e9dabb',
+        border: `2px solid ${paper}2e`, borderTopColor: paper,
         animation: 'wmap-spin 0.9s linear infinite',
       }} />
       <style>{'@keyframes wmap-spin { to { transform: rotate(360deg); } }'}</style>
-      <p style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: 13, color: 'rgba(233,218,187,0.7)' }}>
-        on déroule la carte…
+      <p style={{ fontFamily: serif, fontStyle: 'italic', fontSize: 13, color: paper, opacity: 0.7 }}>
+        {loading}
       </p>
     </div>
   );

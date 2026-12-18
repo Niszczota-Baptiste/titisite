@@ -1,5 +1,3 @@
-import { INK_SOFT, RUBRIC_CSS, chip } from './paper';
-
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 // Does a zone match the current search/category filters?
@@ -13,9 +11,10 @@ export function zoneMatches(zone, search, category) {
 // Search + category filters + view toggles (2D/3D, day/night) + contextual
 // stats, overlaid on the map — small paper slips, like notes pinned on it.
 export function MapHud({
-  zones, matching, search, setSearch, category, setCategory, compact,
+  th, zones, matching, search, setSearch, category, setCategory, compact,
   mode, setMode, dayMode, setDayMode,
 }) {
+  const { chip, inkSoft, rubric, line, night } = th.ui;
   const categories = [...new Set(zones.map((z) => z.category).filter(Boolean))];
   const totalMin = zones.reduce((n, z) => n + (z.stats?.readingMin || 0), 0);
   const note = { ...chip(false), cursor: 'default', fontSize: 12, padding: '4px 10px', pointerEvents: 'none' };
@@ -37,8 +36,8 @@ export function MapHud({
             ...chip(false), cursor: 'text', width: compact ? 180 : 230, fontSize: 13.5,
             padding: '8px 12px', outline: 'none',
           }}
-          onFocus={(e) => { e.target.style.borderColor = RUBRIC_CSS; }}
-          onBlur={(e) => { e.target.style.borderColor = 'rgba(59,41,25,0.45)'; }}
+          onFocus={(e) => { e.target.style.borderColor = rubric; }}
+          onBlur={(e) => { e.target.style.borderColor = line; }}
         />
         {categories.length > 1 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, maxWidth: 360 }}>
@@ -63,7 +62,7 @@ export function MapHud({
       </div>
 
       <div style={{ position: 'absolute', top: 14, right: 14, zIndex: 20, display: 'flex', gap: 6 }}>
-        <div style={{ display: 'flex', boxShadow: chip().boxShadow, borderRadius: 4 }}>
+        <div style={{ display: 'flex', boxShadow: chip().boxShadow, borderRadius: th.ui.radius }}>
           {[['3d', 'Relief'], ['2d', 'Carte']].map(([m, label], i) => (
             <button type="button"
               key={m}
@@ -71,7 +70,7 @@ export function MapHud({
               aria-pressed={mode === m}
               style={{
                 ...chip(mode === m), boxShadow: 'none', fontSize: 13, padding: '6px 13px',
-                borderRadius: i ? '0 4px 4px 0' : '4px 0 0 4px', marginLeft: i ? -1 : 0,
+                borderRadius: i ? `0 ${th.ui.radius}px ${th.ui.radius}px 0` : `${th.ui.radius}px 0 0 ${th.ui.radius}px`, marginLeft: i ? -1 : 0,
               }}
             >{label}</button>
           ))}
@@ -81,7 +80,7 @@ export function MapHud({
             onClick={() => setDayMode(!dayMode)}
             aria-pressed={dayMode}
             aria-label={dayMode ? 'Passer en mode nuit' : 'Passer en mode jour'}
-            title={dayMode ? 'À la bougie' : 'En plein jour'}
+            title={dayMode ? night.on : night.off}
             style={{ ...chip(false), fontStyle: 'normal', fontSize: 14, width: 34, padding: 0 }}
           >{dayMode ? '☾' : '☀'}</button>
         )}
@@ -94,7 +93,7 @@ export function MapHud({
       )}
 
       {mode === '3d' && (
-        <div style={{ ...note, position: 'absolute', bottom: 14, right: 14, zIndex: 20, fontSize: 11.5, color: INK_SOFT }}>
+        <div style={{ ...note, position: 'absolute', bottom: 14, right: 14, zIndex: 20, fontSize: 11.5, color: inkSoft }}>
           {compact ? 'glisser · pincer pour zoomer' : 'glisser pour tourner · molette pour zoomer'}
         </div>
       )}

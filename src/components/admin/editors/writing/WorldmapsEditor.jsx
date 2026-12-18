@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../../../api/client';
 import { useConfirm } from '../../../../ui/ConfirmProvider';
-import { MARKERS, ZONE_KINDS } from '../../../writing/map/presets';
+import { MAP_STYLES, MARKERS, ZONE_KINDS } from '../../../writing/map/presets';
 import { buildWorld } from '../../../writing/map/terrain';
 import { ZoneBoard } from './ZoneBoard';
 import { ACC, ACC_RGB, Button, Field, Input, Textarea } from '../../ui';
@@ -118,6 +118,16 @@ export function WorldmapsEditor({ projectId }) {
     } catch (e) {
       setErr(e?.body?.error === 'terrain_too_large' ? 'Carte trop volumineuse (max 1,5 Mo).' : 'Enregistrement impossible.');
     } finally { setSaving(false); }
+  };
+
+  // Style de dessin (européen / coréen) : rangé dans le terrain, sans
+  // remonter le pinceau (un dessin en cours n'est pas perdu).
+  const setMapStyle = async (style) => {
+    setErr('');
+    try {
+      const wm = await api.writing.worldmaps.update(activeId, { terrain: { ...(active?.terrain || {}), style } });
+      setMaps((ms) => ms.map((m) => (m.id === wm.id ? wm : m)));
+    } catch { setErr('Style non enregistré.'); }
   };
 
   const addPoi = async () => {
@@ -252,6 +262,9 @@ export function WorldmapsEditor({ projectId }) {
               <Field label="Nom de la carte-monde">
                 <Input value={active.name} onChange={(e) => renameMap(e.target.value)} />
               </Field>
+            </div>
+            <div style={{ width: 330 }}>
+              <SelectField label="Style de la carte" value={active.terrain?.style === 'coree' ? 'coree' : 'europe'} onChange={setMapStyle} options={MAP_STYLES} />
             </div>
             <div style={{ marginBottom: 14, display: 'flex', gap: 8 }}>
               <Button onClick={addPoi}>+ Ajouter un lieu</Button>

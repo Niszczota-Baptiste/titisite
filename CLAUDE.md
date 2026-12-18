@@ -165,9 +165,14 @@ Single-process Node app:
   brush edits); `map/relief.js` smooths them into ONE continuous relief shared
   by the 3D (`SmoothTerrain`, `meshes.js`) and the 2D (`parchment.js#paintParchment`,
   also the atlas) — admin editors keep the per-cell `paintWorld`. The look is a
-  **book map** (paper, sepia ink, watercolor wash, red-ink journeys; day by
-  default, candle at night): palette and DOM sheet styles in `map/paper.js` —
-  no glow, particles or glossy water. `writing_map_zones` rows are scoped
+  **book map**, in one of two charters chosen PER MAP (`terrain.style`,
+  `europe` default | `coree`, admin « Style de la carte »; no server column):
+  European parchment + broad-nib sepia pen, or Korean hanji + brush, blue-green
+  wash, cinnabar seal. Day by default, candle/moonlight at night. Charters
+  (palette, 3D ambiances, DOM sheet styles) in `map/paper.js#THEMES`
+  (`themeOf(terrain)`), calligraphic thick/thin strokes in `map/brush.js`,
+  ink drawings of buildings/markers in `map/glyphs.js` — no glow, particles
+  or glossy water. `writing_map_zones` rows are scoped
   by `worldmap_id` or `work_id` and either link an existing
   work/character/glossary term (content resolved at read time) or are
   free-form.

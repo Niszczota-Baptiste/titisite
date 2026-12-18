@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { pigmentHex } from './paper';
+import { THEMES, pigmentHex } from './paper';
+import { chaikin, resample } from './brush';
 
 // Géométries de la carte 3D, fusionnées en aussi peu de maillages que
 // possible (couleurs par sommet, un seul matériau) : le relief = 1 appel de
@@ -43,27 +44,33 @@ class Merger {
   }
 }
 
-// Couleur d'aquarelle (sRGB → THREE.Color linéaire).
-function tonedColor(hex, opts) {
-  const [r, g, b] = pigmentHex(hex, opts);
+// Couleur d'aquarelle (sRGB → THREE.Color linéaire), selon la charte.
+function tonedColor(hex, opts, th = THEMES.europe) {
+  const [r, g, b] = pigmentHex(hex, { ...th.pal.pigment, paper: th.pal.paper, ...opts });
   return new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
 }
 
 // Contour à l'encre : la coque du maillage, gonflée le long des normales et
-// vue de dos — le trait de plume autour des arbres et des bâtiments.
-export function makeInkOutline(thickness, color = '#3b2919') {
+// vue de dos — le trait autour des arbres et des bâtiments. Son épaisseur
+// varie le long de la surface (`vary`) comme la pression d'une plume ou
+// d'un pinceau : pleins et déliés plutôt qu'un liseré de dessin animé.
+export function makeInkOutline(thickness, color = '#3b2919', vary = 0.45) {
   return new THREE.ShaderMaterial({
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       uThick: { value: thickness },
+      uVary: { value: vary },
       uColor: { value: new THREE.Color(color) },
     },
     vertexShader: `
       #include <common>
       #include <fog_pars_vertex>
-      uniform float uThick;
+      uniform float uThick; uniform float uVary;
       void main() {
-        vec3 transformed = position + normal * uThick;
+        vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz;
+        float press = 0.5 + 0.5 * sin(wp.x * 3.1 + sin(wp.z * 2.3) * 1.7 + wp.y * 2.6);
+        float t = uThick * (1.0 - uVary + 2.0 * uVary * press);
+        vec3 transformed = position + normal * t;
         vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -163,12 +170,12 @@ export function buildCoastTexture(dist, open, n, maxD) {
 // ── Végétation, rochers, ponts ────────────────────────────────────────────
 // Placés sur le relief lissé (field.at), même logique de tirage qu'avant :
 // densité par biome, jamais sur l'eau, les chemins ou les plateaux des zones.
-export function buildDecorGeometry(world, field, zones, rng, quality) {
+export function buildDecorGeometry(world, field, zones, rng, quality, th = THEMES.europe) {
   const { grid, height, biome, path, bridge, beach, waterLevel, decorBoost, terrain } = world;
   const T = templates();
   const buf = new Merger();
   const cache = new Map();
-  const C = (hex) => { if (!cache.has(hex)) cache.set(hex, tonedColor(hex, { sat: 0.68, soft: 0.1 })); return cache.get(hex); };
+  const C = (hex) => { if (!cache.has(hex)) cache.set(hex, tonedColor(hex, { sat: 0.68, soft: 0.1 }, th)); return cache.get(hex); };
   const vary = (hex, amt = 0.08) => {
     const c = C(hex).clone();
     const f = 1 + (rng() - 0.5) * amt * 2;
@@ -348,13 +355,13 @@ function roundedBox(w, h, d) {
   return g;
 }
 
-export function buildBoxes(boxes, accentHex) {
+export function buildBoxes(boxes, accentHex, th = THEMES.europe) {
   const solid = new Merger();
   const glow = new Merger();
   const cache = new Map();
   const C = (hex, glowing) => {
     const key = `${hex}|${glowing ? 1 : 0}`;
-    if (!cache.has(key)) cache.set(key, glowing ? new THREE.Color(hex) : tonedColor(hex, { sat: 0.8, soft: 0.06 }));
+    if (!cache.has(key)) cache.set(key, glowing ? new THREE.Color(hex) : tonedColor(hex, { sat: 0.8, soft: 0.06 }, th));
     return cache.get(key);
   };
   for (const b of boxes) {
@@ -362,4 +369,112 @@ export function buildBoxes(boxes, accentHex) {
     target.add(roundedBox(b.w, b.h, b.d), mat(b.x, b.y, b.z, 1, 1, 1), b.color === 'accent' ? C(accentHex, true) : C(b.color));
   }
   return { solid: solid.build(), glow: glow.n ? glow.build() : null };
+}
+
+// ── Routes à l'encre ──────────────────────────────────────────────────────
+// Chaque route est un ruban posé sur le relief lissé : `uv.x` = distance le
+// long du tracé (unités monde), `uv.y` = travers (0..1), `aLen` = longueur
+// totale. Le matériau (makeRouteMaterial) y peint un coup de plume ou de
+// pinceau : bords irréguliers, frottis sec, tirets ou bornes selon la charte.
+export function buildRouteGeometry(lines, field, waterY, width) {
+  const pos = []; const uv = []; const len = []; const idx = [];
+  let base = 0;
+  for (const pts0 of lines) {
+    if (pts0.length < 2) continue;
+    const pts = resample(chaikin(pts0, 2), 0.18);
+    if (pts.length < 2) continue;
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    let s = 0;
+    for (let i = 0; i < pts.length; i++) {
+      if (i) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      const a = pts[Math.max(0, i - 1)]; const b = pts[Math.min(pts.length - 1, i + 1)];
+      const dl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const nx = -(b[1] - a[1]) / dl; const nz = (b[0] - a[0]) / dl;
+      const [x, z] = pts[i];
+      for (const side of [-1, 1]) {
+        const px = x + nx * width * 0.5 * side; const pz = z + nz * width * 0.5 * side;
+        const y = Math.max(field.at(px, pz), waterY + 0.22) + 0.07;
+        pos.push(px, y, pz);
+        uv.push(s, side < 0 ? 0 : 1);
+        len.push(total);
+      }
+      if (i) {
+        const q = base + (i - 1) * 2;
+        idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
+      }
+    }
+    base += pts.length * 2;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('aLen', new THREE.Float32BufferAttribute(len, 1));
+  geo.setIndex(base > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+export function makeRouteMaterial(color, coree) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+      uColor: { value: new THREE.Color(color) },
+    },
+    defines: coree ? { COREE: 1 } : {},
+    vertexShader: `
+      #include <common>
+      #include <fog_pars_vertex>
+      attribute float aLen;
+      varying vec2 vUv; varying float vLen;
+      void main() {
+        vUv = uv; vLen = aLen;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      #include <common>
+      #include <fog_pars_fragment>
+      uniform vec3 uColor;
+      varying vec2 vUv; varying float vLen;
+      float rHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float rNoise(vec2 p) {
+        vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(rHash(i), rHash(i + vec2(1, 0)), f.x), mix(rHash(i + vec2(0, 1)), rHash(i + vec2(1, 1)), f.x), f.y);
+      }
+      void main() {
+        float s = vUv.x;
+        float across = abs(vUv.y - 0.5) * 2.0;
+        float ends = smoothstep(0.0, 0.5, s) * smoothstep(0.0, 0.5, vLen - s);
+        float dry = 0.6 + 0.4 * rNoise(vec2(s * 1.4, vUv.y * 11.0));
+        float a;
+      #ifdef COREE
+        // Trait de pinceau continu, au bord qui respire, et une borne
+        // (petit trait en travers) à intervalle régulier.
+        float edge = 0.42 + 0.14 * rNoise(vec2(s * 2.2, 3.0));
+        float body = 1.0 - smoothstep(edge - 0.1, edge, across);
+        float tk = abs(fract(s / 1.5) - 0.5) * 1.5;
+        float tick = (1.0 - smoothstep(0.035, 0.07, tk)) * (1.0 - smoothstep(0.85, 1.0, across));
+        a = max(body * dry, tick * 0.9) * ends;
+      #else
+        // Tirets de plume : chaque tiret s'effile à ses extrémités.
+        float ph = fract(s / 0.8);
+        float dash = smoothstep(0.0, 0.1, ph) * (1.0 - smoothstep(0.62, 0.74, ph));
+        float edge = (0.55 + 0.35 * dash) * (0.8 + 0.2 * rNoise(vec2(s * 3.0, 7.0)));
+        float body = 1.0 - smoothstep(edge - 0.18, edge, across);
+        a = body * dry * dash * ends;
+      #endif
+        if (a < 0.02) discard;
+        gl_FragColor = vec4(uColor, a * 0.88);
+        #include <fog_fragment>
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    fog: true,
+  });
 }

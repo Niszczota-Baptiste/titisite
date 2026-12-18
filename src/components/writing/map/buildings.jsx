@@ -10,12 +10,18 @@ export { BUILDING_HEIGHT };
 // Fenêtres, lanternes et runes : une lueur de lampe à huile, pas de néon.
 const LAMP = '#f0b65c';
 
-export function Building({ type, lit }) {
+// Le trait suit la charte : plume fine et régulière (livre européen),
+// pinceau plus épais qui gonfle et s'amincit (carte coréenne).
+export function Building({ type, lit, th }) {
+  const coree = th.key === 'coree';
   const { solid, glow } = useMemo(
-    () => buildBoxes(BLUEPRINTS[type] || BLUEPRINTS.tour, LAMP),
-    [type],
+    () => buildBoxes(BLUEPRINTS[type] || BLUEPRINTS.tour, LAMP, th),
+    [type, th],
   );
-  const outline = useMemo(() => makeInkOutline(0.032), []);
+  const outline = useMemo(
+    () => makeInkOutline(coree ? 0.045 : 0.032, th.amb.jour.outline, coree ? 0.7 : 0.45),
+    [th, coree],
+  );
   useEffect(() => () => { solid.dispose(); glow?.dispose(); }, [solid, glow]);
   useEffect(() => () => outline.dispose(), [outline]);
   return (

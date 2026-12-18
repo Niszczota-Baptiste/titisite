@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { api } from '../../../../api/client';
 import { useConfirm } from '../../../../ui/ConfirmProvider';
 import {
-  BIOME_OPTIONS, BUILDINGS, MAP_RADIUS, TERRAIN_TEMPLATE, ZONE_KINDS,
+  BIOME_OPTIONS, BUILDINGS, MAP_RADIUS, MAP_STYLES, TERRAIN_TEMPLATE, ZONE_KINDS,
 } from '../../../writing/map/presets';
 import { ACC, ACC_RGB, Button, Field, Input, Textarea } from '../../ui';
 import { ImageUploadField } from '../../ImageUploadField';
@@ -94,6 +94,23 @@ export function MapEditor({ projectId, workId }) {
     setOwner((o) => ({ ...o, mapBiome }));
     try { await saveOwner({ mapBiome }); }
     catch { setErr('Biome non enregistré.'); }
+  };
+
+  // Style de dessin (européen / coréen) : rangé dans le terrain JSON, sans
+  // toucher au pinceau en cours (pas de remontage du TerrainPainter).
+  const setMapStyle = async (style) => {
+    const next = { ...(owner?.mapTerrain || {}), style };
+    setOwner((o) => ({ ...o, mapTerrain: next }));
+    // L'onglet JSON garde sa saisie en cours : seul le champ « style » change.
+    setTerrainText((txt) => {
+      if (!txt.trim()) return JSON.stringify(next, null, 2);
+      try {
+        const cur = JSON.parse(txt);
+        return cur && typeof cur === 'object' && !Array.isArray(cur) ? JSON.stringify({ ...cur, style }, null, 2) : txt;
+      } catch { return txt; }
+    });
+    try { await saveOwner({ mapTerrain: next }); }
+    catch { setErr('Style non enregistré.'); }
   };
 
   // Persist a terrain object (from the brush editor or the JSON tab) and
@@ -224,6 +241,9 @@ export function MapEditor({ projectId, workId }) {
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <div style={{ width: 220 }}>
           <SelectField label="Biome de l'île" value={owner?.mapBiome || 'plaines'} onChange={setBiome} options={BIOME_OPTIONS} />
+        </div>
+        <div style={{ width: 330 }}>
+          <SelectField label="Style de la carte" value={owner?.mapTerrain?.style === 'coree' ? 'coree' : 'europe'} onChange={setMapStyle} options={MAP_STYLES} />
         </div>
         <div style={{ marginBottom: 14 }}>
           <Button onClick={addZone}>+ Ajouter une zone</Button>

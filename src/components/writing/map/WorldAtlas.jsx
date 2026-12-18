@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMobile } from '../../../hooks/useIsMobile';
 import { zoneMatches } from './MapHud';
-import { DESK, DESK_EDGE, INK_CSS, INK_SOFT, RUBRIC_CSS, chip, labelStyle } from './paper';
-import { PlaceCard } from './PaperUI';
+import { markerGlyph } from './glyphs';
+import { themeOf } from './paper';
+import { Glyph, PlaceCard } from './PaperUI';
 import { paintParchment } from './parchment';
 import { MARKER_BY_KEY } from './presets';
 import { buildWorld } from './terrain';
 import { ZonePanel } from './ZonePanel';
 
 // Giant 2D atlas of a universe (« carte-monde ») : the whole world at macro
-// scale (1 cell = 8/16/32 blocks), drawn in ink on a parchment sheet
-// (parchment.js) and freely pannable and zoomable on its desk. POI markers are tiered (kingdoms always labeled, hamlets
+// scale (1 cell = 8/16/32 blocks), drawn by hand in the map's style —
+// European parchment or Korean hanji (parchment.js) — and freely pannable
+// and zoomable on its desk. Places are small ink drawings (glyphs.js). POI markers are tiered (kingdoms always labeled, hamlets
 // on zoom), clicking a place plays a cinematic dive then opens its lore page
 // — which carries its own local voxel map. Pure canvas + DOM: no three.js.
 
@@ -54,6 +56,8 @@ export function WorldMapViewer({ worldmap, characters, glossary, onNavigate }) {
     () => buildWorld(worldmap.terrain, 'plaines', zones, { world: true }),
     [worldmap.terrain, zones],
   );
+  const th = themeOf(world.terrain);
+  const { chip } = th.ui;
   const [view, setView, fitK] = useView(world, container);
   const [hoveredId, setHoveredId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
@@ -231,7 +235,7 @@ export function WorldMapViewer({ worldmap, characters, glossary, onNavigate }) {
       style={{
         position: 'relative', overflow: 'hidden', borderRadius: 14,
         height: isMobile ? 'min(74vh, 560px)' : 'clamp(460px, 66vh, 720px)',
-        border: `1px solid ${DESK_EDGE}`, background: DESK,
+        border: `1px solid ${th.ui.deskEdge}`, background: th.ui.desk,
         boxShadow: '0 24px 80px rgba(0,0,0,0.5)',
       }}
     >
@@ -251,7 +255,7 @@ export function WorldMapViewer({ worldmap, characters, glossary, onNavigate }) {
         const dimmed = dimmedIds.has(z.id);
         const lit = hoveredId === z.id || selectedId === z.id;
         const labeled = lit || m.tier >= 3 || (m.tier === 2 && view.k >= 2.4) || view.k >= 5;
-        const size = (m.tier === 3 ? 30 : m.tier === 2 ? 25 : 21) * (lit ? 1.15 : 1);
+        const size = m.tier === 3 ? 46 : m.tier === 2 ? 36 : 29;
         const { left, top } = toScreen(z.x, z.z);
         if (left < -60 || top < -60) return null;
         if (z.marker === 'etiquette') {
@@ -271,7 +275,7 @@ export function WorldMapViewer({ worldmap, characters, glossary, onNavigate }) {
                 background: 'none', border: 'none', padding: 2,
                 cursor: dimmed ? 'default' : 'pointer',
                 opacity: dimmed ? 0.25 : 1, zIndex: lit ? 6 : 2,
-                ...labelStyle(lit, fs), letterSpacing: '0.22em',
+                ...th.ui.place(lit, fs),
               }}
             >{z.title}</button>
           );
@@ -284,23 +288,20 @@ export function WorldMapViewer({ worldmap, characters, glossary, onNavigate }) {
             onMouseLeave={() => setHoveredId(null)}
             aria-label={`${z.title}${z.category ? ` (${z.category})` : ''}`}
             style={{
-              position: 'absolute', left, top, transform: 'translate(-50%, -50%)',
-              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2,
+              position: 'absolute', left, top, transform: `translate(-50%, -${size * 0.92 + 4}px)`,
+              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: th.key === 'coree' ? 5 : 1,
               background: 'none', border: 'none', padding: 4,
               cursor: dimmed ? 'default' : 'pointer',
               opacity: dimmed ? 0.25 : 1, transition: 'opacity 0.25s', zIndex: m.tier + (lit ? 4 : 0),
             }}
           >
-            <span style={{
-              width: size, height: size, borderRadius: '50%', fontSize: size * 0.5,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: lit ? '#f6edd6' : 'rgba(239,227,200,0.92)',
-              border: `${m.tier === 3 ? 2 : 1.5}px solid ${lit ? RUBRIC_CSS : INK_CSS}`,
-              boxShadow: m.tier === 3 ? `0 0 0 2px rgba(239,227,200,0.9), 0 0 0 3px ${INK_CSS}` : '0 1px 3px rgba(40,26,12,0.35)',
-              transition: 'all 0.15s', filter: 'sepia(0.55) saturate(0.8)',
-            }}>{m.icon}</span>
+            <Glyph th={th} name={markerGlyph(th.key, z.marker)} lit={lit} size={size} />
             {labeled && (
-              <span style={{ ...labelStyle(lit, m.tier === 3 ? 15 : 13), fontWeight: m.tier === 3 ? 700 : 400, fontVariant: m.tier === 3 ? 'small-caps' : 'normal' }}>{z.title}</span>
+              <span style={{
+                ...th.ui.label(lit, m.tier === 3 ? 15 : 13),
+                ...(m.tier === 3 && th.key !== 'coree' ? { fontWeight: 700, fontVariant: 'small-caps' } : {}),
+                ...(m.tier === 3 && th.key === 'coree' ? { fontWeight: 700 } : {}),
+              }}>{z.title}</span>
             )}
           </button>
         );
@@ -313,9 +314,10 @@ export function WorldMapViewer({ worldmap, characters, glossary, onNavigate }) {
         const { left, top } = toScreen(z.x, z.z);
         return (
           <PlaceCard
+            th={th}
             zone={z}
             hint={z.link?.startsWith('/') ? 'cliquer pour explorer →' : null}
-            style={{ position: 'absolute', left, top: top - 26, transform: 'translate(-50%, -100%)', zIndex: 12 }}
+            style={{ position: 'absolute', left, top: top - 50, transform: 'translate(-50%, -100%)', zIndex: 12 }}
           />
         );
       })()}
@@ -347,12 +349,13 @@ export function WorldMapViewer({ worldmap, characters, glossary, onNavigate }) {
       <div style={{ ...note, position: 'absolute', bottom: 14, left: 14, zIndex: 20 }}>
         {worldmap.name} · {world.grid * blocksPerCell} × {world.grid * blocksPerCell} blocs · {zones.length} lieu{zones.length > 1 ? 'x' : ''}
       </div>
-      <div style={{ ...note, position: 'absolute', bottom: 14, right: 14, zIndex: 20, fontSize: 11.5, color: INK_SOFT }}>
+      <div style={{ ...note, position: 'absolute', bottom: 14, right: 14, zIndex: 20, fontSize: 11.5, color: th.ui.inkSoft }}>
         {isMobile ? 'glisser · pincer pour zoomer' : 'glisser pour explorer · molette pour zoomer'}
       </div>
 
       {selected && (
         <ZonePanel
+          th={th}
           zone={selected}
           characters={characters}
           glossary={glossary}
@@ -378,6 +381,7 @@ export function WorldAtlas({ worldmaps, characters, glossary, onNavigate }) {
   const [active, setActive] = useState(0);
   const current = worldmaps[Math.min(active, worldmaps.length - 1)];
   if (!current) return null;
+  const { chip } = themeOf(current.terrain).ui;
   return (
     <div>
       {worldmaps.length > 1 && (

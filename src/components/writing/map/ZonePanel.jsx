@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { renderMarkdown } from '../markdown';
-import { INK_CSS, INK_SOFT, PAPER_CSS, RUBRIC_CSS, SERIF } from './paper';
 
 const fmtEpoch = (s) => new Date(s * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
 // Detail side panel of the selected zone. Plain DOM overlaid on the canvas;
 // Markdown goes through the in-house XSS-safe renderer, so [[perso:…]] and
 // {{kr:…}} tokens work on the map too.
-export function ZonePanel({ zone, characters, glossary, onClose, onNavigate }) {
+export function ZonePanel({ th, zone, characters, glossary, onClose, onNavigate }) {
   const panel = useRef(null);
+  const ui = th.ui;
+  const { serif: SERIF, ink: INK_CSS, inkSoft: INK_SOFT, paper: PAPER_CSS, rubric: RUBRIC_CSS } = ui;
+  const ital = ui.italic ? 'italic' : 'normal';
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -34,8 +36,8 @@ export function ZonePanel({ zone, characters, glossary, onClose, onNavigate }) {
       style={{
         position: 'absolute', top: 0, right: 0, bottom: 0, zIndex: 30,
         width: 'min(390px, 100%)', overflowY: 'auto', outline: 'none',
-        background: 'linear-gradient(90deg, #d9c7a1 0, #efe3c8 18px, #f1e6cd 60%, #e9dbbb 100%)',
-        borderLeft: '1px solid rgba(59,41,25,0.5)',
+        background: ui.panelBg,
+        borderLeft: `1px solid ${ui.line}`,
         boxShadow: '-18px 0 40px rgba(20,12,5,0.45)',
         color: INK_CSS,
         animation: 'wmap-slide-in 0.32s cubic-bezier(0.22,1,0.36,1)',
@@ -47,7 +49,7 @@ export function ZonePanel({ zone, characters, glossary, onClose, onNavigate }) {
         aria-label="Fermer le panneau"
         style={{
           position: 'absolute', top: 12, right: 12, zIndex: 2, width: 30, height: 30,
-          background: PAPER_CSS, border: '1px solid rgba(59,41,25,0.45)', borderRadius: '50%',
+          background: PAPER_CSS, border: `1px solid ${ui.line}`, borderRadius: ui.cartouche ? 2 : '50%',
           color: INK_CSS, cursor: 'pointer', fontSize: 14, lineHeight: 1,
         }}
       >✕</button>
@@ -58,8 +60,8 @@ export function ZonePanel({ zone, characters, glossary, onClose, onNavigate }) {
             src={zone.coverImage} alt="" loading="lazy"
             style={{
               width: '100%', height: 160, objectFit: 'cover', display: 'block',
-              border: '1px solid rgba(59,41,25,0.5)', padding: 4, background: '#f6eedb',
-              filter: 'sepia(0.25) saturate(0.9)',
+              border: `1px solid ${ui.line}`, padding: 4, background: PAPER_CSS,
+              filter: ui.imgFilter,
             }}
           />
         </div>
@@ -75,15 +77,15 @@ export function ZonePanel({ zone, characters, glossary, onClose, onNavigate }) {
           {zone.title}
         </h3>
         {zone.subtitle && (
-          <p style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: 15, color: INK_SOFT, marginBottom: 10 }}>{zone.subtitle}</p>
+          <p style={{ fontFamily: SERIF, fontStyle: ital, fontSize: 15, color: INK_SOFT, marginBottom: 10 }}>{zone.subtitle}</p>
         )}
-        <div aria-hidden style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '10px 0 14px', color: 'rgba(59,41,25,0.45)' }}>
+        <div aria-hidden style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '10px 0 14px', color: ui.line }}>
           <span style={{ flex: 1, height: 1, background: 'currentColor' }} />
-          <span style={{ fontFamily: SERIF, fontSize: 12 }}>❦</span>
+          <span style={{ fontFamily: SERIF, fontSize: 12, color: ui.cartouche ? RUBRIC_CSS : 'inherit' }}>{ui.divider}</span>
           <span style={{ flex: 1, height: 1, background: 'currentColor' }} />
         </div>
         {(zone.date || zone.stats?.updatedAt) && (
-          <p style={{ ...meta, fontStyle: 'italic', marginBottom: 12 }}>
+          <p style={{ ...meta, fontStyle: ital, marginBottom: 12 }}>
             {zone.date || `Mis à jour le ${fmtEpoch(zone.stats.updatedAt)}`}
           </p>
         )}
@@ -91,7 +93,7 @@ export function ZonePanel({ zone, characters, glossary, onClose, onNavigate }) {
         {zone.tags.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
             {zone.tags.map((t) => (
-              <span key={t} style={{ ...meta, fontStyle: 'italic', color: INK_CSS, border: '1px solid rgba(59,41,25,0.35)', borderRadius: 3, padding: '2px 8px' }}>{t}</span>
+              <span key={t} style={{ ...meta, fontStyle: ital, color: INK_CSS, border: `1px solid ${ui.line}`, borderRadius: ui.radius, padding: '2px 8px' }}>{t}</span>
             ))}
           </div>
         )}
@@ -122,9 +124,9 @@ export function ZonePanel({ zone, characters, glossary, onClose, onNavigate }) {
           <button type="button"
             onClick={open}
             style={{
-              width: '100%', background: INK_CSS, border: '1px solid #2a1c10',
-              color: '#f1e6cd', borderRadius: 4, padding: '11px 16px', cursor: 'pointer',
-              fontFamily: SERIF, fontStyle: 'italic', fontSize: 15, transition: 'background 0.2s',
+              width: '100%', background: INK_CSS, border: `1px solid ${INK_CSS}`,
+              color: PAPER_CSS, borderRadius: ui.radius, padding: '11px 16px', cursor: 'pointer',
+              fontFamily: SERIF, fontStyle: ital, fontSize: 15, transition: 'background 0.2s',
             }}
             onMouseEnter={(e) => { e.currentTarget.style.background = RUBRIC_CSS; }}
             onMouseLeave={(e) => { e.currentTarget.style.background = INK_CSS; }}

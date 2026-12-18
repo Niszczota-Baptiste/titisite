@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { PAPER_AMBIANCES, RUBRIC_CSS } from './paper';
+import { themeOf } from './paper';
 import { buildWorld } from './terrain';
 import { SmoothTerrain } from './SmoothTerrain';
 import { ZoneMarker } from './ZoneMarker';
@@ -34,6 +34,7 @@ function Atmosphere({ ambiance, scale = 1, quality }) {
     sun: new THREE.Color(ambiance.sun),
     sky: new THREE.Color(ambiance.hemiSky),
     ground: new THREE.Color(ambiance.hemiGround),
+    fill: new THREE.Color(ambiance.fillColor),
   }), [ambiance]);
 
   useEffect(() => {
@@ -54,7 +55,10 @@ function Atmosphere({ ambiance, scale = 1, quality }) {
       hemi.current.groundColor.lerp(target.ground, k);
       hemi.current.intensity = THREE.MathUtils.damp(hemi.current.intensity, ambiance.hemi, 2.2, delta);
     }
-    if (fill.current) fill.current.intensity = THREE.MathUtils.damp(fill.current.intensity, ambiance.fill, 2.2, delta);
+    if (fill.current) {
+      fill.current.color.lerp(target.fill, k);
+      fill.current.intensity = THREE.MathUtils.damp(fill.current.intensity, ambiance.fill, 2.2, delta);
+    }
   });
 
   return (
@@ -75,7 +79,7 @@ function Atmosphere({ ambiance, scale = 1, quality }) {
         shadow-camera-far={110 * scale}
       />
       {/* Contre-jour doux côté caméra : les versants sud/est restent lisibles */}
-      <directionalLight ref={fill} position={[24, 14, 30]} intensity={ambiance.fill} color="#f3e2c4" />
+      <directionalLight ref={fill} position={[24, 14, 30]} intensity={ambiance.fill} color={ambiance.fillColor} />
     </>
   );
 }
@@ -92,11 +96,12 @@ function SceneContent({
   // move by deltas — the building stays under the hand.
   const drag = useRef(null);
   const [introRunning, setIntroRunning] = useState(intro);
-  const ambiance = PAPER_AMBIANCES[dayMode ? 'jour' : 'nuit'];
-
   // One world build shared by terrain, markers, roads and the camera: heights,
   // biomes, carved paths and bridges all come from the same grids.
   const world = useMemo(() => buildWorld(terrain, biomeKey, zones), [terrain, biomeKey, zones]);
+  // La charte (livre européen / carte coréenne) vient du terrain normalisé.
+  const th = themeOf(world.terrain);
+  const ambiance = th.amb[dayMode ? 'jour' : 'nuit'];
 
   useEffect(() => {
     if (!dragId) return undefined;
@@ -123,6 +128,7 @@ function SceneContent({
     <>
       <Atmosphere ambiance={ambiance} scale={world.grid / 48} quality={quality} />
       <SmoothTerrain
+        th={th}
         world={world}
         zones={zones}
         quality={quality}
@@ -138,11 +144,12 @@ function SceneContent({
           },
         } : {}}
       />
-      <Connections world={world} accent={RUBRIC_CSS} activeId={activeId} />
+      <Connections world={world} accent={th.ui.rubric} activeId={activeId} />
 
       {zones.map((zone) => (
         <ZoneMarker
           key={zone.id}
+          th={th}
           zone={zone}
           groundY={world.heightAt(zone.x, zone.z)}
           hovered={hoveredId === zone.id}

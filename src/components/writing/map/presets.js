@@ -123,6 +123,14 @@ export const MAP_SHAPES = [
   { value: 'carre', label: 'Carré' },
 ];
 
+// Style de dessin d'une carte (champ `style` du terrain JSON) : le livre
+// européen (parchemin, plume sépia) ou la carte coréenne (hanji, pinceau,
+// lavis bleu-vert, sceau rouge). Choisi carte par carte dans l'admin.
+export const MAP_STYLES = [
+  { value: 'europe', label: 'Livre européen — parchemin, plume sépia' },
+  { value: 'coree', label: 'Carte coréenne — hanji, pinceau, lavis bleu-vert' },
+];
+
 export const MAP_SIZES = [
   { value: 40, label: 'Petite (40)' },
   { value: 48, label: 'Normale (48)' },
@@ -230,6 +238,7 @@ export function normalizeTerrain(raw, baseBiome, { world = false } = {}) {
     blocksPerCell: [8, 16, 32].includes(Number(t.blocksPerCell)) ? Number(t.blocksPerCell) : 16,
     size: grid ? grid.size : size,
     shape: ['ile', 'continent', 'carre'].includes(t.shape) ? t.shape : 'ile',
+    style: MAP_STYLES.some((m) => m.value === t.style) ? t.style : 'europe',
     grid,
     waterLevel: num(t.waterLevel, 0, 5, 1),
     waterColor: /^#[0-9a-f]{6}$/i.test(String(t.waterColor || '')) ? t.waterColor : null,

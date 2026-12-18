@@ -20,56 +20,93 @@ pics gelés, montagnes, collines, savane, désert, badlands, marais, mangrove,
 champignons, plage, océan…) + Nether/End (néant, forêts pourpre/biscornue,
 vallée des âmes, basalte, End).
 
-## Style : une carte de livre
+## Style : une carte de livre, européenne ou coréenne
 
 Les cartes doivent sembler **tirées du livre** qu'on lit, pas d'un moteur de
-jeu : papier, encre, lavis d'aquarelle. Tout part de `map/paper.js` (palette
-papier/encre/rubrique, `pigment()` qui désature et adoucit une couleur de
-biome vers le papier, ambiances `PAPER_AMBIANCES`, styles DOM partagés :
-`chip`, `card`, `pinStyle`, `labelStyle`, police `SERIF`). Règles :
+jeu : papier, encre, lavis. Deux chartes au choix, **par carte** (champ
+`style` du terrain JSON, sélecteur « Style de la carte » dans l'admin des
+cartes locales et des cartes-mondes ; défaut `europe`) :
+
+| | `europe` — livre européen | `coree` — carte coréenne |
+|---|---|---|
+| Support | parchemin marbré, bords brûlés, cadre gradué | hanji fibreux, monté sur soie (bande, treillis, filet d'or) |
+| Trait | **plume biseautée** sépia (plein et délié selon l'angle) | **pinceau** à l'encre noire (appui, respiration, queue effilée) |
+| Relief | courbes de niveau à la plume, avec lacunes | lavis bleu-vert (malachite puis azurite) qui monte avec l'altitude, versants lavés d'encre |
+| Mer | lignes d'écho parallèles à la côte | bancs de vagues ondulées au large |
+| Routes | tirets de plume, pont en double trait à planches | trait de pinceau jalonné de bornes, pont en arche |
+| Trajets `arc` | virgules à l'encre rouge | tirets au cinabre |
+| Signe | rose des vents | sceau au cinabre gravé 山 |
+| Noms | serif italique sur réserve de papier | cartouche à double cadre |
+| Nuit | « à la bougie » (papier assombri, lumière chaude) | « au clair de lune » (papier bleu nuit) |
+
+Tout part de `map/paper.js` : `THEMES.europe` / `THEMES.coree`, chacun
+`{ key, pal, amb, ui }` — palette (`pal`, et `pigment` qui désature/adoucit
+une couleur de biome vers le papier), ambiances 3D jour/nuit (`amb`), styles
+DOM des feuillets (`ui` : `chip`, `label`, `slip`, `place`, `card`, police,
+séparateur, libellés jour/nuit…). `themeOf(terrain)` choisit la charte ; un
+`style` inconnu retombe sur `europe` (`presets.js#normalizeTerrain`). Le style
+est rangé dans le terrain : **aucune colonne ni route serveur** en plus, et le
+changer ne remonte pas le pinceau (un dessin non enregistré n'est pas perdu).
+
+Le trait calligraphique vient de `map/brush.js` : `outline(points, { w, kind:
+'pen'|'brush' })` transforme une polyligne en **polygone de largeur variable**
+(plume à angle fixe, ou pinceau qui appuie puis s'effile), rempli au lieu
+d'être tracé — c'est ce qui donne le plein et le délié des côtes, routes,
+pictogrammes et cadres. Bâtiments et marqueurs sont des **dessins à l'encre**
+(`map/glyphs.js` : `BUILDING_GLYPH`, `markerGlyph(style, marker)`, SVG avec
+aplats légèrement décalés du trait comme une impression) — un même type de
+bâtiment se dessine dans les deux chartes ; les marqueurs d'atlas ont leur
+table par style (couronne/donjon/ancre… ou sceau/palais/hanok/pagode/bateau…).
+
+Règles communes :
 
 - jamais de lueur, de particules ni de reflet brillant — la mer est du
   **papier lavé**, pas de l'eau ;
-- les traits (côtes, courbes de niveau, contours) sont à l'**encre sépia**,
-  les trajets et la sélection à l'**encre rouge** (rubrique, `RUBRIC_CSS`) ;
-- textes en serif italique avec un halo papier ; étiquettes, aperçus
-  (`PaperUI.jsx#PlaceCard`), panneau et HUD sont des **feuillets de papier**
-  posés sur un sous-main brun (`DESK`).
-- **Jour par défaut** (la page éclairée) ; la nuit est « à la bougie » :
-  papier assombri, encre dorée, lumière chaude — un choix du lecteur.
+- la sélection et les trajets sont à l'**encre rouge** (`ui.rubric`) ;
+- le graveur **épargne la place des noms** : pas de pictogramme sous le
+  symbole ni sous le nom d'un lieu (`parchment.js`, ellipses `avoid`) ;
+- **jour par défaut** (la page éclairée) ; la nuit est un choix du lecteur.
 
 ## Modes d'affichage des cartes locales
 
 - **3D** : la **maquette du livre** (three.js + react-three-fiber) — relief
   continu (`relief.js`) teinté au lavis (couleurs de biome passées par
-  `pigment`), grain d'aquarelle, courbes de niveau et trait de côte à l'encre
-  dessinés dans le shader (`fwidth`, donc nets à tout zoom). La mer est un
-  plan **non éclairé** de la couleur du papier (`toneMapped: false`, comme
-  le fond et le brouillard → l'horizon se fond dans la page) avec un lavis
-  côtier et trois **lignes d'écho** parallèles à la côte, lus dans une
-  texture de distance à la côte (`meshes.js#buildCoastTexture`, depuis
-  `relief.js#coastDistance` / `openWater`). Arbres et bâtiments ont un
-  **contour encré** (`meshes.js#makeInkOutline` : coque en `BackSide`
-  extrudée le long des normales). Ombres portées douces sur la mer. Rotation
+  `themePigment`), grain d'aquarelle, encre de la charte dessinée dans le
+  shader (`fwidth`, donc nette à tout zoom ; variante choisie par `#define
+  COREE` + `customProgramCacheKey`) : courbes de niveau à lacunes et côte en
+  plein et délié (européen), ou lavis des versants, points de mousse et côte
+  au pinceau (coréen). La mer est un plan **non éclairé** de la couleur du
+  papier (`toneMapped: false`, comme le fond et le brouillard → l'horizon se
+  fond dans la page) avec un lavis côtier et, selon la charte, trois **lignes
+  d'écho** ou des **bancs de vagues** (effacés au loin avant de griser), lus
+  dans une texture de distance à la côte (`meshes.js#buildCoastTexture`,
+  depuis `relief.js#coastDistance` / `openWater`). Les **routes** sont des
+  rubans d'encre posés sur le relief (`meshes.js#buildRouteGeometry` +
+  `makeRouteMaterial` : tirets de plume effilés ou trait de pinceau à bornes).
+  Arbres et bâtiments ont un **contour encré d'épaisseur variable**
+  (`meshes.js#makeInkOutline(épaisseur, couleur, variation)` : coque en
+  `BackSide` extrudée le long des normales, plus épaisse au pinceau). Ombres
+  portées douces sur la mer. Rotation
   / zoom, survol (halo + aperçu papier), clic (zoom cinématique + panneau),
   bascule **jour / bougie** (transition douce des couleurs de papier/encre).
-- **2D** : une **planche gravée** (`map/parchment.js#paintParchment`),
-  **générée depuis le même relief lissé que la 3D** (`terrain.js` et
-  `relief.js` sont sans three.js) : parchemin marbré et grainé, lavis des
-  biomes avec estompage, courbes de niveau et côte à l'encre, lignes d'écho
-  en mer, bords brûlés ; puis une passe vectorielle de **pictogrammes**
-  (montagnes, collines, arbres par essence — cerisiers roses, sapins,
-  palmiers… —, dunes, marais, rochers, touffes d'herbe), routes en tirets,
-  ponts en double trait, trajets `arc` en pointillés rouges, territoires
-  lavés et bordés, **cadre gradué** et **rose des vents** placée dans le coin
-  le plus marin. Marqueurs DOM cliquables (épingles d'encre), aperçu au
+- **2D** : une **planche** (`map/parchment.js#paintParchment(canvas, world,
+  { px, zones, routes, frame, th })`), **générée depuis le même relief lissé
+  que la 3D** (`terrain.js` et `relief.js` sont sans three.js) : un raster
+  (papier, lavis des biomes, estompage, encre de la charte, mer) puis une
+  passe vectorielle au trait calligraphique (`brush.js`) — **pictogrammes**
+  (montagnes, collines, arbres par essence, dunes, marais, rochers, herbe ;
+  monts au lavis, pins et bambous au pinceau en coréen), routes et chemins
+  (`terrain.paths` compris), ponts, trajets `arc`, territoires lavés et
+  bordés, cadre ou montage de soie, rose des vents ou sceau dans le coin le
+  plus marin. Marqueurs DOM cliquables (dessins à l'encre de `glyphs.js`
+  + nom), aperçu au
   survol, mêmes panneau/recherche/filtres. Chargement instantané — le chunk
   three.js n'est jamais téléchargé dans ce mode. Choix persisté en
   `localStorage`. Les éditeurs admin (pinceau, plateau des zones) gardent la
   vue par cases (`Map2D#paintWorld`), plus lisible pour peindre.
 - L'**atlas** (carte-monde) est peint par la même `paintParchment` (1 px par
   case au-delà de 160 cases), posé sur le sous-main avec une ombre ;
-  marqueurs en pastilles papier, capitales en double anneau.
+  marqueurs dessinés à l'encre (`markerGlyph`), taille selon le rang.
 
 ## Stack
 
@@ -141,6 +178,7 @@ Trois façons, de la plus simple à la plus fine :
   "size": 48,
   "waterLevel": 1,
   "waterColor": "#1d4e6e",
+  "style": "europe",
   "baseBiome": "plaines",
   "regions":  [{ "biome": "montagne", "cx": 10, "cz": -10, "r": 8, "height": 6, "relief": 3 }],
   "rivers":   [{ "points": [[10, -18], [0, 2], [-6, 20]], "width": 1.4 }],
@@ -158,6 +196,8 @@ Trois façons, de la plus simple à la plus fine :
 - `biomes` déclare des **biomes personnalisés par projet** (fusionnés sur les
   presets) — décors possibles : `herbe`, `fleurs`, `arbre`, `sapin`,
   `cactus`, `rocher`, `roseau`, `palmier`, `bambou`, `none`.
+- `style` : `europe` (défaut) ou `coree` — la charte de dessin (voir plus
+  haut, `presets.js#MAP_STYLES`).
 - Tout est clampé par `presets.js#normalizeTerrain` ; un JSON vide donne une
   île simple du biome de base.
 - Champ optionnel `grid` (écrit par le pinceau) : `{ size, heights: [lignes
@@ -193,15 +233,17 @@ Trois façons, de la plus simple à la plus fine :
 | `map/presets.js` | Biomes, ambiances jour/nuit, bâtiments, normalisation du terrain — **allowlists miroir de `server/routes/writing-admin.js`** |
 | `map/terrain.js` | Moteur de grilles (hauteurs, biomes, eau, routes, ponts, plages) — sans three.js, partagé 3D/2D |
 | `map/relief.js` | Relief lissé + couleurs fondues + distance à la côte / mer ouverte, partagé 3D/2D (sans three.js) |
-| `map/paper.js` | Palette papier/encre, `pigment()`, ambiances jour/bougie, styles DOM des feuillets (sans three.js) |
-| `map/parchment.js` | Planche 2D sur parchemin : raster (lavis, estompage, encre, échos) + pictogrammes, routes, cadre, rose des vents |
-| `map/PaperUI.jsx` | `PlaceCard` : aperçu d'un lieu sur un feuillet (2D, 3D, atlas) |
-| `map/meshes.js` | Géométries fusionnées : relief, texture de côte (pour la mer), végétation douce, blocs arrondis des bâtiments, contour encré |
+| `map/paper.js` | Chartes `THEMES.europe` / `THEMES.coree` : palette, `pigment()`, ambiances jour/nuit, styles DOM des feuillets ; `themeOf(terrain)` (sans three.js) |
+| `map/brush.js` | Trait calligraphique : polyligne → polygone de largeur variable (plume biseautée / pinceau), tirets, bornes, lissage (sans three.js) |
+| `map/glyphs.js` | Dessins à l'encre des bâtiments et marqueurs (SVG), `BUILDING_GLYPH`, `markerGlyph(style, marker)` |
+| `map/parchment.js` | Planche 2D selon la charte : raster (papier, lavis, estompage, encre, mer) + pictogrammes, routes, ponts, cadre/montage, rose des vents/sceau |
+| `map/PaperUI.jsx` | `PlaceCard` (aperçu d'un lieu sur un feuillet) et `Glyph` (dessin à l'encre d'un lieu, rouge au survol) |
+| `map/meshes.js` | Géométries fusionnées : relief, texture de côte (pour la mer), végétation douce, blocs arrondis des bâtiments, contour encré variable, rubans de routes |
 | `map/blueprints.js` | Bâtiments = listes de boîtes (données) ; le set coréen reproduit les builds Minecraft fournis |
 | `map/buildings.jsx` | Rendu d'un blueprint (mesh solide + lanternes + contour encré) |
-| `map/SmoothTerrain.jsx` | Relief au lavis + encre (shader greffé sur `MeshStandardMaterial`), mer de papier, végétation encrée |
-| `map/Scene.jsx` | Canvas, ambiance papier jour/bougie, drag des zones sur le relief (point d'entrée lazy) |
-| `map/ZoneMarker.jsx` | Zone cliquable : socle de pierre, anneau d'encre, pulse au clic, étiquette papier + aperçu |
+| `map/SmoothTerrain.jsx` | Relief au lavis + encre selon la charte (shader greffé sur `MeshStandardMaterial`), mer de papier (échos ou vagues), routes à l'encre, végétation encrée |
+| `map/Scene.jsx` | Canvas, charte et ambiance jour/nuit (`themeOf`), drag des zones sur le relief (point d'entrée lazy) |
+| `map/ZoneMarker.jsx` | Zone cliquable : socle de pierre, anneau d'encre, pulse au clic, étiquette (feuillet ou cartouche selon la charte) + aperçu |
 | `map/CameraRig.jsx` | Intro caméra (sautée si `prefers-reduced-motion`) + recentrage sur sélection |
 | `map/effects.jsx` | Trajets `arc` à l'encre rouge + pulses de routes |
 | `map/Map2D.jsx` | Vue 2D auto-générée (`paintParchment` + épingles DOM ; `paintWorld` par cases pour l'admin) |
@@ -210,8 +252,8 @@ Trois façons, de la plus simple à la plus fine :
 | `map/MapHud.jsx` | Recherche, filtres, bascules 2D/3D et jour/nuit, stats |
 | `map/ZonePanel.jsx` | Panneau latéral en page de parchemin (Markdown maison à l'encre, stats, CTA) |
 | `admin/editors/writing/TerrainPainter.jsx` | Pinceau 2D : élever/abaisser/eau/biome, forme & taille, sauvegarde en couche `grid` |
-| `admin/editors/writing/MapEditor.jsx` | Carte locale d'un élément : biome, terrain (pinceau + JSON), drag & drop 3D, connexions |
-| `admin/editors/writing/WorldmapsEditor.jsx` | Cartes-mondes : CRUD, pinceau macro, POI drag & drop sur la 2D, marqueurs |
+| `admin/editors/writing/MapEditor.jsx` | Carte locale d'un élément : biome, style (européen/coréen), terrain (pinceau + JSON), drag & drop 3D, connexions |
+| `admin/editors/writing/WorldmapsEditor.jsx` | Cartes-mondes : CRUD, style, pinceau macro, POI drag & drop sur la 2D, marqueurs |
 | `admin/editors/writing/MapsHub.jsx` | Onglet « Cartes » : bascule cartes-mondes / cartes locales |
 
 ## Accessibilité / SEO
