@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../auth.js';
 import { db } from '../db.js';
+import { normalizeVision } from '../settings/vision.js';
 
 export const settingsRouter = Router();
 
@@ -78,5 +79,36 @@ settingsRouter.put(
     if (!sections) return res.status(400).json({ error: 'invalid_sections' });
     writeKey('public_sections', sections);
     res.json({ sections });
+  },
+);
+
+// « Ma vision » (section Écriture) : design de la carte + textes FR/EN/KO.
+// Lecture publique (le site la rend) ; `vision: null` = rien d'enregistré,
+// le site garde alors ses textes par défaut.
+settingsRouter.get('/writing-vision', (_req, res) => {
+  const stored = readKey('writing_vision');
+  res.json({ vision: stored ? normalizeVision(stored) : null });
+});
+
+settingsRouter.put(
+  '/writing-vision',
+  requireAuth,
+  requireRole('admin'),
+  (req, res) => {
+    const vision = normalizeVision(req.body?.vision);
+    if (!vision) return res.status(400).json({ error: 'invalid_vision' });
+    writeKey('writing_vision', vision);
+    res.json({ vision });
+  },
+);
+
+// Revenir aux textes et au design par défaut.
+settingsRouter.delete(
+  '/writing-vision',
+  requireAuth,
+  requireRole('admin'),
+  (_req, res) => {
+    db.prepare(`DELETE FROM site_settings WHERE key = ?`).run('writing_vision');
+    res.json({ vision: null });
   },
 );

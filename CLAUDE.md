@@ -299,6 +299,15 @@ Single-process Node app:
   themselves in `SiteFrame` + `SubHeader` (breadcrumb); the writing and project
   pages are still drawn for night (`forceTheme="night"`). UI strings live in
   `src/site/strings.js`; bio/mindset/traits stay in `src/data/i18n.js`.
+  The « Ma vision » card (top of the Écriture section) is edited in admin
+  Écriture → Ma vision (`/admin/writing/vision`, `VisionEditor.jsx`, live
+  preview = the real `sections/VisionCard.jsx`): card design + FR/EN/KO texts
+  in `site_settings.writing_vision`, normalized by `server/settings/vision.js`
+  (public GET, admin PUT/DELETE `/api/settings/writing-vision`; it drops what it
+  doesn't know). Defaults = `src/site/vision.js` (no row stored = original
+  texts); `src/site/useVision.js` loads it once and its **quote is also the
+  home and « Mon parcours » quote**. Mode `quote` = quote only (no toggle, no
+  explanation).
 - **Espace connecté** (admin, `/project`, `/quetes`, `/lore`, `/items`,
   `/atelier-coffres`, `/stairs`) wears the same v5 look through
   `src/site/AppFrame.jsx` (+ `app.css`): `SiteProvider app` adds `html.bn-app`

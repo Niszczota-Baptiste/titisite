@@ -299,6 +299,10 @@ export const api = {
   // Site settings (public-page section order/visibility)
   publicSections:    () => request('GET', '/settings/public-sections'),
   setPublicSections: (sections) => request('PUT', '/settings/public-sections', { sections }),
+  // « Ma vision » (section Écriture) : design de la carte + textes FR/EN/KO.
+  writingVision:      () => request('GET', '/settings/writing-vision'),
+  setWritingVision:   (vision) => request('PUT', '/settings/writing-vision', { vision }),
+  resetWritingVision: () => request('DELETE', '/settings/writing-vision'),
 
   // Analytics — `hit` is a fire-and-forget public beacon (callers swallow
   // errors), `summary` is the admin dashboard aggregate.

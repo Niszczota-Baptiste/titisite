@@ -1,6 +1,63 @@
 // « Ma vision », dépliée sous la citation dans la section Écriture.
-// Texte à la première personne, à retoucher librement : chaque langue a la
-// même forme (titre, intro, quatre étapes, le cycle, la conclusion).
+// Ces textes sont les VALEURS PAR DÉFAUT : l'admin les remplace depuis
+// Écriture → Ma vision (document `writing_vision` de site_settings, normalisé
+// par server/settings/vision.js). Chaque langue a la même forme (titre, intro,
+// étapes, le cycle, la conclusion).
+import { UI, VISION_QUOTE } from './strings';
+
+export const VISION_LANGS = ['fr', 'en', 'ko'];
+
+// Miroir de server/settings/vision.js#VISION_DEFAULT_DESIGN.
+export const VISION_DEFAULT_DESIGN = {
+  mode: 'full',
+  defaultOpen: false,
+  emblem: 'chemin',
+  accent: '',
+  surface: 'verre',
+  align: 'gauche',
+  quoteSize: 'normal',
+  steps: 'grille',
+  showNumbers: true,
+  showTitle: true,
+  showIntro: true,
+  showCycle: true,
+  showOutro: true,
+};
+
+// Choix proposés dans l'admin (valeurs = server/settings/vision.js#VISION_ENUMS).
+export const VISION_CHOICES = {
+  mode: [
+    { value: 'full', label: 'Citation + explication dépliable' },
+    { value: 'quote', label: 'Citation seule (aperçu masqué)' },
+  ],
+  emblem: [
+    { value: 'chemin', label: 'Chemin et montagnes' },
+    { value: 'plume', label: 'Plume' },
+    { value: 'livre', label: 'Livre ouvert' },
+    { value: 'boussole', label: 'Boussole' },
+    { value: 'horizon', label: 'Soleil sur l’horizon' },
+    { value: 'aucun', label: 'Aucun' },
+  ],
+  surface: [
+    { value: 'verre', label: 'Verre (comme le reste du site)' },
+    { value: 'lueur', label: 'Lueur (teinte d’accent plus présente)' },
+    { value: 'papier', label: 'Papier (feuille claire, encre sombre)' },
+  ],
+  align: [
+    { value: 'gauche', label: 'Emblème à gauche' },
+    { value: 'centre', label: 'Centrée' },
+  ],
+  quoteSize: [
+    { value: 'normal', label: 'Normale' },
+    { value: 'grand', label: 'Grande' },
+  ],
+  steps: [
+    { value: 'grille', label: 'Grille (2 colonnes)' },
+    { value: 'liste', label: 'Liste (1 colonne)' },
+    { value: 'frise', label: 'Frise (chemin vertical)' },
+  ],
+};
+
 export const WRITING_VISION = {
   fr: {
     title: 'Une direction, pas une destination',
@@ -90,3 +147,57 @@ export const WRITING_VISION = {
     outro: '저는 길의 끝에 닿으려는 것이 아닙니다. 다른 사람들이 계속 나아갈 수 있도록 돕는 사람 중 하나가 되고 싶습니다. 책의 마지막 페이지처럼, 이야기는 끝나도 그 이야기가 낳은 생각들은 계속됩니다.',
   },
 };
+
+// Texte complet d'une langue, tel que le site l'affiche sans réglage.
+export function defaultVisionText(lang) {
+  const v = WRITING_VISION[lang] || WRITING_VISION.fr;
+  const ui = UI[lang] || UI.fr;
+  return {
+    kicker: ui.myVision,
+    quote: VISION_QUOTE[lang] || VISION_QUOTE.fr,
+    signature: '',
+    open: ui.readVision,
+    close: ui.visionClose,
+    title: v.title,
+    intro: v.intro,
+    steps: v.steps.map((x) => ({ ...x })),
+    cycleLabel: v.cycleLabel,
+    cycle: [...v.cycle],
+    outro: v.outro,
+  };
+}
+
+// Document complet (design + trois langues) : point de départ de l'éditeur.
+export function defaultVisionDoc() {
+  return {
+    design: { ...VISION_DEFAULT_DESIGN },
+    text: Object.fromEntries(VISION_LANGS.map((l) => [l, defaultVisionText(l)])),
+  };
+}
+
+// Complète un document enregistré (éventuellement partiel ou absent) :
+// une langue absente prend le texte par défaut ; dans une langue présente,
+// un champ vide masque l'élément, sauf la citation, l'intitulé et les
+// boutons, qui reprennent le défaut.
+export function fillVisionDoc(doc) {
+  const base = defaultVisionDoc();
+  if (!doc || typeof doc !== 'object') return base;
+  const design = { ...base.design, ...(doc.design || {}) };
+  const text = {};
+  for (const l of VISION_LANGS) {
+    const d = base.text[l];
+    const s = doc.text && doc.text[l];
+    if (!s) { text[l] = d; continue; }
+    text[l] = {
+      ...d,
+      ...s,
+      kicker: s.kicker || d.kicker,
+      quote: s.quote || d.quote,
+      open: s.open || d.open,
+      close: s.close || d.close,
+      steps: Array.isArray(s.steps) ? s.steps : d.steps,
+      cycle: Array.isArray(s.cycle) ? s.cycle : d.cycle,
+    };
+  }
+  return { design, text };
+}

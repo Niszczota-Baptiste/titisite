@@ -3,14 +3,15 @@
 // une » puis la liste), pour que l'écriture prenne autant de place que la
 // musique dans « Ce que je crée ». Les tomes d'une saga sont listés à plat,
 // en retrait : on atteint « Livre 1 » sans ouvrir chaque niveau.
-import { Fragment, useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { hexToRgb } from '../../components/writing/tokens';
 import { firstReadable, flattenBooks, lastRead } from '../../components/writing/tree';
 import { Icon } from '../Icon';
 import { useSite } from '../SiteContext';
-import { ACCENT, VISION_QUOTE } from '../strings';
-import { WRITING_VISION } from '../vision';
+import { ACCENT } from '../strings';
+import { useVisionDoc } from '../useVision';
 import { SectionHead, SiteLink, countText } from './common';
+import { VisionCard } from './VisionCard';
 
 const STATUS = {
   wip: { key: 'statusWip', cls: 'bn-badge--wip' },
@@ -65,62 +66,12 @@ function BookRow({ world, book, depth = 0 }) {
   );
 }
 
-// « Ma vision » : la citation, puis l'explication qui se déplie dessous.
+// « Ma vision » : la citation, puis l'explication qui se déplie dessous —
+// contenu et design réglés dans l'admin (Écriture → Ma vision).
 function WritingVision() {
-  const { t, tx, lang } = useSite();
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  const v = WRITING_VISION[lang] || WRITING_VISION.fr;
-  return (
-    <div className={`bn-wv glass${open ? ' is-open' : ''}`}>
-      <div className="bn-wv-head">
-        <svg className="bn-wv-path" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-          <path d="M6 58 C 22 52, 30 44, 26 36 S 30 20, 46 14" />
-          <circle cx="50" cy="12" r="4" />
-          <path className="bn-wv-ridge" d="M2 40 L14 30 L22 36 L34 24 L46 34 L56 28 L62 32" />
-        </svg>
-        <div className="bn-wv-q">
-          <p className="bn-kicker">{t('myVision')}</p>
-          <blockquote><p>{tx(VISION_QUOTE)}</p></blockquote>
-        </div>
-        <button type="button" className="bn-btn bn-btn--ghost bn-btn--sm bn-wv-toggle" aria-expanded={open} aria-controls={id}
-          onClick={() => setOpen((o) => !o)}>
-          {open ? t('visionClose') : t('readVision')}<Icon name="chevronDown" size={15} className="bn-wv-chev" />
-        </button>
-      </div>
-      <div id={id} className="bn-wv-body" role="region" aria-label={v.title}>
-        <div className="bn-wv-inner">
-          <div className="bn-wv-pad">
-            <h3 className="bn-wv-title">{v.title}</h3>
-            <p className="bn-wv-intro">{v.intro}</p>
-            <ol className="bn-wv-steps">
-              {v.steps.map((s, i) => (
-                <li key={s.k}>
-                  <span className="bn-wv-n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-                  <p className="bn-wv-k">{s.k}</p>
-                  <h4 className="bn-wv-t">{s.t}</h4>
-                  <p className="bn-wv-p">{s.p}</p>
-                </li>
-              ))}
-            </ol>
-            <div className="bn-wv-cycle">
-              <p className="bn-kicker">{v.cycleLabel}</p>
-              <ol>
-                {v.cycle.map((c, i) => (
-                  <Fragment key={c}>
-                    <li>{c}</li>
-                    {i < v.cycle.length - 1 && <Icon name="arrow" size={14} className="bn-wv-arrow" />}
-                  </Fragment>
-                ))}
-                <Icon name="arrow" size={14} className="bn-wv-arrow bn-wv-loop" />
-              </ol>
-            </div>
-            <p className="bn-wv-outro">{v.outro}</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  const { lang, theme } = useSite();
+  const { doc, ready } = useVisionDoc();
+  return <VisionCard text={doc.text[lang] || doc.text.fr} design={doc.design} lang={lang} theme={theme} ready={ready} />;
 }
 
 export function EcritureSection() {

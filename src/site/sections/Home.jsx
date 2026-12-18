@@ -5,7 +5,8 @@ import { WordRain } from '../fx';
 import { Icon } from '../Icon';
 import { PAGES } from '../routes';
 import { useSite } from '../SiteContext';
-import { ACCENT, VISION_QUOTE } from '../strings';
+import { ACCENT } from '../strings';
+import { useVisionQuote } from '../useVision';
 import { GlitchText, SiteLink, currentJob, sinceOf } from './common';
 
 function Door({ kind, grow, onHover, onLeave }) {
@@ -143,12 +144,13 @@ function Landscape() {
 
 export function VisionSection() {
   const { t, tx } = useSite();
+  const visionQuote = useVisionQuote();
   return (
     <section id="vision" className="bn-sec bn-visio" aria-labelledby="h-vision">
       <Landscape />
       <h2 id="h-vision" className="bn-kicker">{t('vision')}</h2>
       <figure className="bn-quote">
-        <blockquote><p>{tx(VISION_QUOTE)}</p></blockquote>
+        <blockquote><p>{tx(visionQuote)}</p></blockquote>
         <figcaption>— Baptiste Niszczota</figcaption>
       </figure>
     </section>

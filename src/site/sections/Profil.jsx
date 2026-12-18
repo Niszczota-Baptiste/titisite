@@ -2,7 +2,8 @@ import { useState } from 'react';
 // « Mon parcours » : à propos, expérience, formation.
 import { Icon } from '../Icon';
 import { useSite } from '../SiteContext';
-import { SPOKEN, VISION_QUOTE } from '../strings';
+import { SPOKEN } from '../strings';
+import { useVisionQuote } from '../useVision';
 import { SectionHead, currentJob, sinceOf } from './common';
 
 const PHOTO = '/img/baptiste.jpg';
@@ -26,6 +27,7 @@ function AboutPhoto() {
 
 export function AboutSection() {
   const { t, tx, about, data, goSection, pageSections } = useSite();
+  const visionQuote = useVisionQuote();
   const job = currentJob(data.experience);
   const homeHasVision = (pageSections?.home || []).includes('vision');
   return (
@@ -44,7 +46,7 @@ export function AboutSection() {
           </dl>
           <figure className="bn-vision">
             <figcaption className="bn-kicker">{t('vision')}</figcaption>
-            <blockquote className="bn-vision-t"><p>{tx(VISION_QUOTE)}</p></blockquote>
+            <blockquote className="bn-vision-t"><p>{tx(visionQuote)}</p></blockquote>
             {about.visionText && <p className="bn-bio" style={{ fontSize: 14.5, marginTop: 12, marginBottom: 0 }}>{tx(about.visionText)}</p>}
             {homeHasVision && (
               <a href="/vision" className="bn-vision-link" onClick={(e) => { e.preventDefault(); goSection('vision', 'home'); }}>
