@@ -2,15 +2,17 @@ import { useEffect, useState } from 'react';
 import { api } from '../../../api/client';
 import { ACC, ACC_RGB, Button } from '../ui';
 
+// `page` : la page du site public où la section s'affiche (/parcours ou /creations).
 const LABELS = {
-  projects:   { name: 'Projets',     description: 'Cartes des projets du portfolio' },
-  photos:     { name: 'Photographies', description: 'Galerie photo (masonry + lightbox)' },
-  music:      { name: 'Musique',     description: 'Lecteur des tracks' },
-  about:      { name: 'À propos',    description: 'Bio + photo + vision' },
-  education:  { name: 'Formation',   description: 'Timeline scolarité' },
-  experience: { name: 'Expérience',  description: 'Postes et missions' },
-  current:    { name: 'En cours',    description: 'Projet actuel mis en avant' },
-  contact:    { name: 'Contact',     description: 'Formulaire + réseaux sociaux' },
+  projects:   { name: 'Développement', description: 'Cartes des projets', page: 'Ce que je crée' },
+  ecriture:   { name: 'Écriture',    description: 'Univers et livres de l’espace écriture', page: 'Ce que je crée' },
+  photos:     { name: 'Photographies', description: 'Carrousel photo + lightbox', page: 'Ce que je crée' },
+  music:      { name: 'Musique',     description: 'Lecteur des morceaux', page: 'Ce que je crée' },
+  about:      { name: 'À propos',    description: 'Bio + photo + vision', page: 'Mon parcours' },
+  education:  { name: 'Formation',   description: 'Timeline scolarité', page: 'Mon parcours' },
+  experience: { name: 'Expérience',  description: 'Postes et missions', page: 'Mon parcours' },
+  current:    { name: 'En cours',    description: 'Projet actuel (+ bandeau « En ce moment » de l’accueil)', page: 'Ce que je crée' },
+  contact:    { name: 'Contact',     description: 'Formulaire + réseaux (accueil et Mon parcours)', page: 'Accueil · Mon parcours' },
 };
 
 export function PublicSectionsEditor() {
@@ -105,8 +107,9 @@ export function PublicSectionsEditor() {
         fontFamily: "'Inter',sans-serif", fontSize: 13,
         color: 'rgba(180,170,200,0.65)', marginBottom: 18, lineHeight: 1.6,
       }}>
-        Glisse-déposer pour réordonner les sections du site.
-        La section <b style={{ color: '#ede8f8' }}>Hero</b> reste toujours en haut. Décoche pour cacher une section.
+        Le site public a deux pages : <b style={{ color: '#ede8f8' }}>Mon parcours</b> et <b style={{ color: '#ede8f8' }}>Ce que je crée</b>.
+        Glisse-déposer pour réordonner les sections à l’intérieur de leur page ; Développement, Écriture et Musique
+        restent en tête de « Ce que je crée », et Contact en fin de page. Décoche pour cacher une section.
       </p>
 
       {err && (
@@ -170,6 +173,11 @@ export function PublicSectionsEditor() {
                     textDecoration: s.visible ? 'none' : 'line-through',
                   }}>
                     {meta.name}
+                    {meta.page && (
+                      <span style={{ fontFamily: "'Inter',sans-serif", fontSize: 11, fontWeight: 400, color: 'rgba(180,170,200,0.55)', marginLeft: 8, textDecoration: 'none' }}>
+                        {meta.page}
+                      </span>
+                    )}
                   </div>
                   <div style={{
                     fontFamily: "'Inter',sans-serif", fontSize: 11.5,

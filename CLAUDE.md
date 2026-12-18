@@ -272,10 +272,23 @@ Single-process Node app:
   so the result is a first-class build — visible in the 3D generator, with a BOM,
   WorldEdit-editable and `.mca`-exportable (walls are capped at 3 maps tall by the
   world height → `too_tall`).
+- **Public site** (`src/site/`, look « portfolio v5 ») : three pages routed by
+  `src/pages/Public.jsx` — `/` (accueil), `/parcours` (about/experience/
+  education) and `/creations` (Développement → Écriture → Musique, then photos
+  and « en cours »); every section has its own URL (`/creations/music`,
+  `/contact`…), page list in `src/site/routes.js` (old `/#music`, `/profil`,
+  `/?vue=ecriture` redirect). Admin « Sections du site » still hides sections and
+  orders them inside their page; Développement/Écriture/Musique stay first.
+  `SiteProvider` (`SiteContext.jsx`) adds `html.bn-site` while mounted: all site
+  CSS (`site.css`, classes `bn-*`) is scoped under it, so admin/workspaces keep
+  their own theme. Sub-pages (writing space, `/photos`, `/projects/:id`) wrap
+  themselves in `SiteFrame` + `SubHeader` (breadcrumb); the writing and project
+  pages are still drawn for night (`forceTheme="night"`). UI strings live in
+  `src/site/strings.js`; bio/mindset/traits stay in `src/data/i18n.js`.
 - **Music playback** is global: `src/music/MusicPlayerContext.jsx` owns the
   single `<audio>` (30 s public clip cap) and `MiniPlayer.jsx` floats across
   routes — hidden on /admin and in the reader, which pauses it (ReaderAudio
-  streams the full file there). `Music.jsx` is just a consumer.
+  streams the full file there). `src/site/sections/Music.jsx` is just a consumer.
 - **Quest tracker** (« Quêtes » — Nostra/Minefield) is a **global** module (not
   workspace-scoped): a few authorised members share one quest DB and each ticks
   **their own** completion. Read gated by `users.can_view_quests`, edit by
@@ -658,7 +671,7 @@ First boot creates the DB at `DB_PATH` (default `./data.sqlite`) and seeds:
 | New machine metric on the Serveur tab | a pure helper in `server/system/metrics.js` (+ its test), then wire it in `server/routes/system.js` and render it in `editors/SystemEditor.jsx` |
 | New per-workspace tab | `src/components/project/ProjectLayout.jsx` (`TABS`) + new file in `project/` + route in `src/pages/Project.jsx` |
 | New scoped API resource | new file in `server/routes/` with `Router({ mergeParams: true })`, then mount under the `scoped` router in `server/index.js` |
-| New public-site collection | append to `PUBLIC_COLLECTIONS` in `server/db.js`, create `src/data/<name>.js`, add seed mapping in `server/seed.js`, write the section + its admin editor |
+| New public-site collection | append to `PUBLIC_COLLECTIONS` in `server/db.js`, create `src/data/<name>.js`, add seed mapping in `server/seed.js`, write the section in `src/site/sections/` (+ its id in `src/site/routes.js#PAGES` and `server/routes/settings.js#DEFAULT_PUBLIC_SECTIONS`) and its admin editor |
 | New item field / referential in the items base | the column in `server/db.js#migrate` + its mapper in `server/items/store.js`, the weight in `power.js#defaultWeights` if it scores, then the route in `server/routes/items.js`, the `api.items.*` helper, and the form field in `src/components/items/ItemForm.jsx` — see `docs/items.md` |
 | New public setting | use the existing `site_settings` k/v table — see `server/routes/settings.js` |
 | New writing-space field/resource | add the column/table in `server/db.js#migrate`, the mapper + route in `server/routes/writing.js` (public) / `writing-admin.js` (admin), an `api.*` helper in `src/api/client.js`, then the editor in `src/components/admin/editors/writing/` and reader UI in `src/components/writing/` |

@@ -10,7 +10,7 @@ import { renderMarkdown } from './markdown';
 import { ReaderAudio } from './ReaderAudio';
 import { ReaderSettings, readerVars, useReaderPrefs } from './ReaderSettings';
 import { hexToRgb } from './tokens';
-import { ReaderNav, ReaderShell, NotFound } from './shell';
+import { ReaderNav, ReaderShell, NotFound, loadingStyle as baseLoadingStyle } from './shell';
 
 const chapterAnchor = (id) => `chapitre-${id}`;
 
@@ -127,11 +127,12 @@ export function Reader() {
   }, [navigate]);
 
   if (loading) {
-    return <ReaderShell><div style={loadingStyle}>loading…</div></ReaderShell>;
+    return <ReaderShell><ReaderNav crumbs={[{ label: project, to: `/projets/ecriture/${project}` }, { label: '…' }]} /><div style={loadingStyle}>Chargement…</div></ReaderShell>;
   }
   if (!work) {
     return (
       <ReaderShell>
+        <ReaderNav crumbs={[{ label: project, to: `/projets/ecriture/${project}` }, { label: '404' }]} />
         <NotFound label="Texte introuvable" onBack={() => goWriting(`/projets/ecriture/${project}`)} backLabel="← Le projet" />
       </ReaderShell>
     );
@@ -157,14 +158,16 @@ export function Reader() {
       <AmbientEffect effect={work.ambientEffect} accent={acc} />
 
       {/* Reading progress bar */}
-      <div style={{ position: 'fixed', top: 0, left: 0, right: 0, height: 3, zIndex: 60, background: 'transparent' }}>
+      <div style={{ position: 'fixed', top: 'var(--bn-bar-h, 58px)', left: 0, right: 0, height: 3, zIndex: 59, background: 'transparent', pointerEvents: 'none' }}>
         <div style={{ height: '100%', width: `${progress}%`, background: `linear-gradient(90deg, rgba(${rgb},0.4), rgb(${rgb}))`, transition: 'width 0.1s linear' }} />
       </div>
 
       <ReaderNav
-        crumb={`${work.project?.title || project} / ${work.title}`}
-        accent={acc}
-        onBack={() => goWriting(`/projets/ecriture/${project}`)}
+        crumbs={[
+          { label: work.project?.title || project, to: `/projets/ecriture/${project}` },
+          ...(work.trail || []).map((t) => ({ label: t.title, to: `/projets/ecriture/${project}/${t.slug}` })),
+          { label: work.title },
+        ]}
         right={(
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <ReaderSettings prefs={prefs} onChange={setPrefs} rgb={rgb} />
@@ -411,10 +414,7 @@ function ChapterBlock({ chapter, ctx, rgb, onOpenMedia }) {
   );
 }
 
-const loadingStyle = {
-  minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-  fontFamily: "'JetBrains Mono',monospace", color: '#4a3860', fontSize: 13,
-};
+const loadingStyle = baseLoadingStyle;
 const tocToggleStyle = (rgb) => ({
   background: `rgba(${rgb},0.12)`, border: `1px solid rgba(${rgb},0.3)`, color: `rgb(${rgb})`,
   borderRadius: 8, padding: '6px 14px', cursor: 'pointer', fontFamily: "'Inter',sans-serif", fontSize: 12.5,

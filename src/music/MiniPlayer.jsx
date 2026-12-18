@@ -12,6 +12,7 @@ function isReaderPath(pathname) {
 }
 
 // Floating mini-player: survives route changes once a track has been started
+// (colours follow the public site's day/night tokens, with night fallbacks elsewhere)
 // from the Music section. Hidden on /admin and in the writing reader (where
 // entering the reader also pauses playback).
 export function MiniPlayer() {
@@ -42,8 +43,8 @@ export function MiniPlayer() {
       style={{
         position: 'fixed', bottom: 24, right: 24, zIndex: 1200,
         display: 'flex', alignItems: 'center', gap: 12,
-        background: 'rgba(10,6,24,0.92)', backdropFilter: 'blur(16px) saturate(1.4)',
-        border: '1px solid rgba(201,168,232,0.3)', borderRadius: 999,
+        background: 'var(--dlg, rgba(10,6,24,0.92))', backdropFilter: 'blur(16px) saturate(1.4)',
+        border: '1px solid var(--line-2, rgba(201,168,232,0.3))', borderRadius: 999,
         padding: '8px 14px 8px 8px', maxWidth: 'min(320px, calc(100vw - 48px))',
         boxShadow: '0 12px 36px rgba(0,0,0,0.45)', overflow: 'hidden',
       }}
@@ -51,7 +52,7 @@ export function MiniPlayer() {
       {/* Clip progress ring substitute: thin bar along the bottom. */}
       <div style={{
         position: 'absolute', left: 0, bottom: 0, height: 2,
-        width: `${pct}%`, background: '#c9a8e8', transition: 'width 0.12s linear',
+        width: `${pct}%`, background: 'var(--accent-ink, #c9a8e8)', transition: 'width 0.12s linear',
       }} />
 
       <button
@@ -60,7 +61,7 @@ export function MiniPlayer() {
         aria-label={isPlaying ? t.pause : t.play}
         style={{
           width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
-          background: '#c9a8e8', color: '#08051a', border: 'none', cursor: 'pointer',
+          background: 'var(--accent-fill, #c9a8e8)', color: 'var(--on-fill, #08051a)', border: 'none', cursor: 'pointer',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           boxShadow: isPlaying ? '0 0 16px rgba(201,168,232,0.5)' : 'none',
           transition: 'box-shadow 0.3s',
@@ -76,13 +77,13 @@ export function MiniPlayer() {
       <div style={{ minWidth: 0, flex: 1 }}>
         <p style={{
           fontFamily: "'Space Grotesk',sans-serif", fontSize: 13, fontWeight: 600,
-          color: '#ede8f8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          color: 'var(--text, #ede8f8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
         }}>
           {currentTrack?.title || '—'}
         </p>
         <p style={{
           fontFamily: "'JetBrains Mono',monospace", fontSize: 10,
-          color: 'rgba(180,170,200,0.55)', marginTop: 1,
+          color: 'var(--text-3, rgba(180,170,200,0.55))', marginTop: 1,
           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
         }}>
           {currentTrack?.genre || ''}{currentTrack?.filename ? ` · ${t.clip}` : ''}
@@ -95,7 +96,7 @@ export function MiniPlayer() {
         aria-label={t.close}
         style={{
           background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0,
-          color: 'rgba(180,170,200,0.6)', fontSize: 18, lineHeight: 1, padding: 4,
+          color: 'var(--text-3, rgba(180,170,200,0.6))', fontSize: 18, lineHeight: 1, padding: 4,
         }}
       >
         ×

@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { usePageMeta } from '../hooks/usePageMeta';
-import { TWEAK_DEFAULTS } from '../data/constants';
 import { projects as defaultProjects } from '../data/projects';
 import {
-  AmbientCanvas,
   PdpKeyframes,
   WaveformDeco,
   useReveal,
@@ -18,19 +16,9 @@ import {
   SectionCmd,
   TechBadge,
 } from '../components/project/detail/Parts';
-
-function readPrefs() {
-  try {
-    const tweaks = { ...TWEAK_DEFAULTS, ...JSON.parse(localStorage.getItem('portfolio_tweaks') || '{}') };
-    return {
-      lang: localStorage.getItem('portfolio_lang') || 'fr',
-      mode: localStorage.getItem('portfolio_mode') || 'dark',
-      accent: tweaks.accent || 'violet',
-    };
-  } catch {
-    return { lang: 'fr', mode: 'dark', accent: 'violet' };
-  }
-}
+import { SubHeader } from '../site/Chrome';
+import { SiteFrame } from '../site/SiteFrame';
+import { useSite } from '../site/SiteContext';
 
 const TYPE_SHORT = { web: 'WEB', mobile: 'MOB', experimental: 'EXP' };
 const FALLBACK_TECH_COLORS = ['#c9a8e8', '#7eb8f7', '#9ad4ae', '#e8a87c', '#ff9a70', '#61dafb'];
@@ -45,10 +33,26 @@ function buildTech(project) {
   }));
 }
 
+// Page d'un projet de développement, dans le cadre du site public
+// (barre « Ce que je crée › Développement › projet », pied de page, recherche).
+// Encore dessinée pour la nuit, d'où forceTheme.
 export default function ProjectDetailPage() {
+  return (
+    <SiteFrame page="creations" forceTheme="night" mood="projects">
+      <ProjectDetail />
+    </SiteFrame>
+  );
+}
+
+function DetailBar({ title }) {
+  const { t } = useSite();
+  return <SubHeader crumbs={[{ label: t('projects'), to: '/creations/projects' }, { label: title }]} />;
+}
+
+function ProjectDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { lang } = readPrefs();
+  const { lang } = useSite();
 
   const [project, setProject] = useState(null);
   const [allProjects, setAllProjects] = useState([]);
@@ -81,30 +85,30 @@ export default function ProjectDetailPage() {
 
   if (loading) {
     return (
-      <div style={{
-        minHeight: '100vh', background: '#050511',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontFamily: "'JetBrains Mono',monospace", color: '#4a3860', fontSize: 13,
-      }}>loading…</div>
+      <>
+        <DetailBar title="…" />
+        <div style={{
+          minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontFamily: 'var(--font-mono)', color: 'var(--text-3)', fontSize: 13,
+        }}>Chargement…</div>
+      </>
     );
   }
 
   if (!project) {
     return (
-      <div style={{
-        minHeight: '100vh', background: '#050511',
-        display: 'flex', flexDirection: 'column', alignItems: 'center',
-        justifyContent: 'center', gap: 20,
-      }}>
-        <p style={{ fontFamily: "'JetBrains Mono',monospace", color: '#4a3860', fontSize: 14 }}>
-          404 — projet introuvable
-        </p>
-        <button type="button" onClick={() => navigate('/')} style={{
-          background: 'transparent', border: '1px solid rgba(201,168,232,0.35)',
-          color: '#c9a8e8', borderRadius: 8, padding: '8px 16px',
-          cursor: 'pointer', fontFamily: "'JetBrains Mono',monospace",
-        }}>← cd ..</button>
-      </div>
+      <>
+        <DetailBar title="404" />
+        <div style={{
+          minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center',
+          justifyContent: 'center', gap: 20,
+        }}>
+          <p style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-3)', fontSize: 14 }}>
+            404 — projet introuvable
+          </p>
+          <button type="button" className="bn-btn bn-btn--ghost bn-btn--sm" onClick={() => navigate('/creations/projects')}>← Tous les projets</button>
+        </div>
+      </>
     );
   }
 
@@ -121,54 +125,11 @@ export default function ProjectDetailPage() {
   const others = allProjects.filter((p) => String(p.id) !== String(id)).slice(0, 4);
 
   return (
-    <div style={{ minHeight: '100vh', position: 'relative', background: '#050511', color: '#ede8f8', fontFamily: "'Inter',sans-serif" }}>
+    <div style={{ position: 'relative', color: '#ede8f8', fontFamily: "'Inter',sans-serif" }}>
       <PdpKeyframes />
-      <AmbientCanvas />
 
       <div style={{ position: 'relative', zIndex: 1 }}>
-        {/* ── Nav ── */}
-        <nav style={{
-          height: 52, background: 'rgba(5,5,17,0.88)',
-          borderBottom: '1px solid rgba(60,40,100,0.25)',
-          backdropFilter: 'blur(20px)',
-          display: 'flex', alignItems: 'center',
-          padding: '0 clamp(16px,4vw,48px)',
-          position: 'sticky', top: 0, zIndex: 50,
-        }}>
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 10,
-              background: 'none', border: 'none', cursor: 'pointer',
-              padding: 0, opacity: 0.75,
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.opacity = '1')}
-            onMouseLeave={(e) => (e.currentTarget.style.opacity = '0.75')}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 2, height: 14 }}>
-              {[3, 5, 2, 4, 3].map((h, i) => (
-                <div key={i} style={{
-                  width: 2, borderRadius: 1, background: '#c9a8e8',
-                  height: h + 2, opacity: 0.55,
-                }} />
-              ))}
-            </div>
-            <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: '#c9a8e8' }}>← back</span>
-          </button>
-          <span style={{ color: 'rgba(201,168,232,0.2)', margin: '0 12px', fontSize: 14 }}>|</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: "'JetBrains Mono',monospace", fontSize: 11 }}>
-            <span style={{ color: 'rgba(201,168,232,0.3)' }}>♩</span>
-            <span style={{ color: 'rgba(201,168,232,0.35)' }}>projects</span>
-            <span style={{ color: 'rgba(201,168,232,0.18)' }}>/</span>
-            <span style={{ color: '#c9a8e8', fontWeight: 600 }}>{slug}</span>
-          </div>
-          <div style={{ flex: 1 }} />
-          <span style={{
-            fontFamily: "'Space Grotesk',sans-serif", fontWeight: 700, fontSize: 14,
-            color: '#ede8f8',
-          }}>Baptiste<span style={{ color: '#c9a8e8' }}>.</span></span>
-        </nav>
+        <DetailBar title={project.title} />
 
         {/* ── Hero ── */}
         <section style={{
@@ -421,30 +382,11 @@ export default function ProjectDetailPage() {
           </section>
         )}
 
-        {/* ── Footer ── */}
-        <footer style={{
-          borderTop: '1px solid rgba(60,40,100,0.15)',
-          padding: '28px clamp(16px,6vw,88px)',
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          flexWrap: 'wrap', gap: 12,
-        }}>
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            style={{
-              fontFamily: "'Space Grotesk',sans-serif", fontSize: 14,
-              background: 'none', border: 'none', cursor: 'pointer',
-              color: '#5a4870', padding: 0,
-              display: 'flex', alignItems: 'center', gap: 8,
-              transition: 'color 0.2s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = '#c9a8e8')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = '#5a4870')}
-          >← Retour au portfolio</button>
-          <p style={{
-            fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: '#2a1e40',
-          }}>Baptiste Niszczota · {new Date().getFullYear()}</p>
-        </footer>
+        <p style={{ padding: '0 clamp(16px,6vw,88px) 40px', maxWidth: 1280, margin: '0 auto' }}>
+          <a href="/creations/projects" className="bn-textlink" onClick={(e) => { e.preventDefault(); navigate('/creations/projects'); }}>
+            ← Tous les projets
+          </a>
+        </p>
       </div>
     </div>
   );

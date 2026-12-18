@@ -8,7 +8,7 @@ import { WorldAtlas } from './map/WorldAtlas';
 import { WritingWorldMap } from './map/WorldMap';
 import { WritingLibrary } from './WritingLibrary';
 import { Avatar, hexToRgb } from './tokens';
-import { NotFound, ReaderNav, ReaderShell } from './shell';
+import { NotFound, ReaderNav, ReaderShell, loadingStyle } from './shell';
 
 // A project landing page (/projets/ecriture/:project): the universe's books +
 // its own characters and glossary ("atelier"). Scoped — a new project gets its
@@ -33,10 +33,10 @@ export function ProjectPage() {
   }, [slug]);
 
   if (loading) {
-    return <ReaderShell><div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'JetBrains Mono',monospace", color: '#4a3860' }}>loading…</div></ReaderShell>;
+    return <ReaderShell><ReaderNav crumbs={[{ label: '…' }]} /><div style={loadingStyle}>Chargement…</div></ReaderShell>;
   }
   if (!project) {
-    return <ReaderShell><NotFound label="Univers introuvable" onBack={() => goWriting('/projets/ecriture')} backLabel="← Tous les univers" /></ReaderShell>;
+    return <ReaderShell><ReaderNav crumbs={[{ label: '404' }]} /><NotFound label="Univers introuvable" onBack={() => goWriting('/projets/ecriture')} backLabel="← Tous les univers" /></ReaderShell>;
   }
 
   const acc = project.accentColor || '#c9a8e8';
@@ -45,7 +45,7 @@ export function ProjectPage() {
   return (
     <ReaderShell>
       <AmbientEffect effect={project.ambientEffect} accent={acc} />
-      <ReaderNav crumb={project.title} accent={acc} onBack={() => goWriting('/projets/ecriture')} />
+      <ReaderNav crumbs={[{ label: project.title }]} />
       <div style={{ maxWidth: 1180, margin: '0 auto', padding: 'clamp(40px,7vh,84px) clamp(16px,5vw,56px) 120px' }}>
         <header style={{ marginBottom: 48 }}>
           <p style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 11, color: `rgba(${rgb},0.75)`, letterSpacing: '2px', textTransform: 'uppercase', marginBottom: 14 }}>

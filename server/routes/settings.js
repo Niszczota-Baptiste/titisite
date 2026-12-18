@@ -8,6 +8,7 @@ export const settingsRouter = Router();
 // rendered first; the rest is reorderable + can be hidden.
 export const DEFAULT_PUBLIC_SECTIONS = [
   { id: 'projects',   visible: true },
+  { id: 'ecriture',   visible: true },
   { id: 'photos',     visible: true },
   { id: 'music',      visible: true },
   { id: 'about',      visible: true },
@@ -44,11 +45,19 @@ function normalizeSections(input) {
     seen.add(id);
     out.push({ id, visible: !!s.visible });
   }
-  // Append any missing sections at the bottom, hidden, so we never accidentally
-  // drop a section the admin hasn't seen yet (e.g. after adding a new one).
-  for (const def of DEFAULT_PUBLIC_SECTIONS) {
-    if (!seen.has(def.id)) out.push({ id: def.id, visible: false });
-  }
+  // A section the stored list doesn't know yet (added to the site after the
+  // admin last saved, e.g. « ecriture ») is never dropped: it is inserted right
+  // after its predecessor in the default order, with its default visibility.
+  DEFAULT_PUBLIC_SECTIONS.forEach((def, i) => {
+    if (seen.has(def.id)) return;
+    let at = 0;
+    for (let k = i - 1; k >= 0; k--) {
+      const j = out.findIndex((s) => s.id === DEFAULT_PUBLIC_SECTIONS[k].id);
+      if (j !== -1) { at = j + 1; break; }
+    }
+    out.splice(at, 0, { id: def.id, visible: def.visible });
+    seen.add(def.id);
+  });
   return out;
 }
 

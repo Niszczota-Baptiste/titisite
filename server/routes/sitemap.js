@@ -19,6 +19,8 @@ sitemapRouter.get('/sitemap.xml', (req, res) => {
 
   const urls = [
     { loc: '/', priority: '1.0', changefreq: 'weekly' },
+    { loc: '/parcours', priority: '0.9', changefreq: 'monthly' },
+    { loc: '/creations', priority: '0.9', changefreq: 'weekly' },
     { loc: '/photos', priority: '0.6', changefreq: 'weekly' },
     { loc: '/projets/ecriture', priority: '0.7', changefreq: 'weekly' },
   ];

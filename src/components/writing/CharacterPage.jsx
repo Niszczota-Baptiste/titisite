@@ -4,7 +4,7 @@ import { api, trackClick } from '../../api/client';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { renderMarkdown } from './markdown';
 import { Avatar, hexToRgb } from './tokens';
-import { NotFound, ReaderNav, ReaderShell } from './shell';
+import { NotFound, ReaderNav, ReaderShell, loadingStyle } from './shell';
 
 const ACC = '#c9a8e8';
 
@@ -29,10 +29,10 @@ export function CharacterPage() {
   }, [project, slug]);
 
   if (loading) {
-    return <ReaderShell><div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'JetBrains Mono',monospace", color: '#4a3860' }}>loading…</div></ReaderShell>;
+    return <ReaderShell><ReaderNav crumbs={[{ label: '…' }]} /><div style={loadingStyle}>Chargement…</div></ReaderShell>;
   }
   if (!character) {
-    return <ReaderShell><NotFound label="Personnage introuvable" onBack={() => goWriting(`/projets/ecriture/${project}`)} backLabel="← Le projet" /></ReaderShell>;
+    return <ReaderShell><ReaderNav crumbs={[{ label: project, to: `/projets/ecriture/${project}` }, { label: '404' }]} /><NotFound label="Personnage introuvable" onBack={() => goWriting(`/projets/ecriture/${project}`)} backLabel="← Le projet" /></ReaderShell>;
   }
 
   const rgb = '201,168,232';
@@ -40,7 +40,7 @@ export function CharacterPage() {
 
   return (
     <ReaderShell>
-      <ReaderNav crumb={`${character.project?.title || project} / ${character.name}`} accent={ACC} onBack={() => goWriting(`/projets/ecriture/${project}`)} />
+      <ReaderNav crumbs={[{ label: character.project?.title || project, to: `/projets/ecriture/${project}` }, { label: character.name }]} />
       <div style={{ maxWidth: 760, margin: '0 auto', padding: 'clamp(40px,7vh,84px) clamp(16px,5vw,40px) 120px' }}>
         <header style={{ display: 'flex', gap: 22, alignItems: 'center', marginBottom: 36, flexWrap: 'wrap' }}>
           <Avatar character={character} rgb={rgb} size={96} />

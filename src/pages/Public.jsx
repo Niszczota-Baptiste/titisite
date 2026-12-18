@@ -1,172 +1,260 @@
-import { useEffect, useRef, useState } from 'react';
+// Site public (logique du portfolio v5) : trois pages — Accueil, « Mon parcours »
+// (/parcours) et « Ce que je crée » (/creations) — dont chaque section a sa propre
+// adresse (/creations/music, /parcours/experience, /contact…).
+//
+// Le contenu vient de la base (useContent, /api/ecriture) ; la visibilité et
+// l'ordre des sections viennent de l'admin (« Sections du site »).
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { api } from '../api/client';
-import { TWEAK_DEFAULTS } from '../data/constants';
-import { i18n } from '../data/i18n';
 import { useContent } from '../hooks/useContent';
 import { usePageMeta } from '../hooks/usePageMeta';
+import { Dialogs, Footer, Header, PageIntro, useSearchShortcut } from '../site/Chrome';
+import { Atmosphere, CursorFX } from '../site/fx';
+import { CreationsPage, HomePage, NotFoundPage, ProfilPage } from '../site/pages';
+import { LEGACY_HASH, PAGES, pageOfSection, parseRoute, sectionPath, visibleSections } from '../site/routes';
+import { SiteProvider, useSite } from '../site/SiteContext';
+import { ACCENT } from '../site/strings';
 
-const DEFAULT_SECTIONS = [
-  { id: 'projects',   visible: true },
-  { id: 'photos',     visible: true },
-  { id: 'music',      visible: true },
-  { id: 'about',      visible: true },
-  { id: 'education',  visible: true },
-  { id: 'experience', visible: true },
-  { id: 'current',    visible: true },
-  { id: 'contact',    visible: true },
-];
+const MAX_WORLDS = 6;
+const SCROLL_KEY = 'bn_scroll';
+const INTRO_PAGES = new Set(['profil', 'creations']);
 
-import { AmbientCanvas } from '../components/ambient/AmbientCanvas';
-import { CursorEffect } from '../components/ambient/CursorEffect';
-import { FloatingPauseButton } from '../components/ambient/FloatingPauseButton';
-import { ScrollProgress } from '../components/ambient/ScrollProgress';
+function readScrolls() {
+  try { return JSON.parse(sessionStorage.getItem(SCROLL_KEY) || '{}') || {}; } catch { return {}; }
+}
+function saveScroll(key, y) {
+  try {
+    const all = readScrolls();
+    delete all[key];
+    all[key] = Math.round(y);
+    const keys = Object.keys(all);
+    keys.slice(0, Math.max(0, keys.length - 40)).forEach((k) => { delete all[k]; });
+    sessionStorage.setItem(SCROLL_KEY, JSON.stringify(all));
+  } catch { /* ignore */ }
+}
 
-import { Footer } from '../components/layout/Footer';
-import { Nav } from '../components/layout/Nav';
+function scrollToId(id, smooth) {
+  const el = id && document.getElementById(id);
+  if (!el) return false;
+  el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+  return true;
+}
 
-import { About } from '../components/sections/About';
-import { Contact } from '../components/sections/Contact';
-import { CurrentlyBuilding } from '../components/sections/CurrentlyBuilding';
-import { Education } from '../components/sections/Education';
-import { Experience } from '../components/sections/Experience';
-import { Hero } from '../components/sections/Hero';
-import { Music } from '../components/sections/Music';
-import { Photos } from '../components/sections/Photos';
-import { Projects } from '../components/sections/Projects';
-
-import { EasterEgg } from '../components/overlays/EasterEgg';
-import { TweaksPanel } from '../components/overlays/TweaksPanel';
+// Univers d'écriture publiés, avec leurs livres (pour la section « Écriture »)
+function useWorlds() {
+  const [worlds, setWorlds] = useState([]);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    api.ecriture.list()
+      .then((list) => {
+        if (!alive) return;
+        const cards = Array.isArray(list) ? list : [];
+        setWorlds(cards);
+        setLoading(false);
+        cards.slice(0, MAX_WORLDS).forEach((w) => {
+          api.ecriture.project(w.slug)
+            .then((d) => {
+              if (!alive || !d) return;
+              // Le texte des fiches n'est pas utile ici : on ne garde que les cartes.
+              const entries = (d.entries || []).map(({ content, ...rest }) => rest); // eslint-disable-line no-unused-vars
+              const charCount = (d.characters || []).length;
+              setWorlds((prev) => prev.map((x) => (x.slug === w.slug ? { ...x, entries, charCount } : x)));
+            })
+            .catch(() => {});
+        });
+      })
+      .catch(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, []);
+  return { worlds, loading };
+}
 
 export default function Public() {
-  const [lang, setLang] = useState(() => localStorage.getItem('portfolio_lang') || 'fr');
-  const [mode, setMode] = useState(() => localStorage.getItem('portfolio_mode') || 'dark');
-  const [tweaksVisible, setTweaksVisible] = useState(false);
-  const [easter, setEaster] = useState(false);
-  const [tweaks, setTweaksState] = useState(() => {
-    try {
-      return { ...TWEAK_DEFAULTS, ...JSON.parse(localStorage.getItem('portfolio_tweaks') || '{}') };
-    } catch {
-      return { ...TWEAK_DEFAULTS };
-    }
-  });
+  const loc = useLocation();
+  const navigate = useNavigate();
+  const navType = useNavigationType();
+  const route = parseRoute(loc.pathname);
+  const { page } = route;
+  const { data, loaded } = useContent();
+  const { worlds, loading: worldsLoading } = useWorlds();
 
-  const scrollRef = useRef(0);
-  const activeSectionRef = useRef('hero');
-  const { accent } = tweaks;
-  const t = i18n[lang] || i18n.fr;
-  const { data } = useContent();
-  usePageMeta(); // home page → site defaults
-  const [sections, setSections] = useState(DEFAULT_SECTIONS);
+  // ── Anciennes adresses (page unique) → nouvelles ─────────────────────────
+  const legacyTarget = (() => {
+    const params = new URLSearchParams(loc.search);
+    if (params.get('vue') === 'ecriture') return '/creations/ecriture';
+    const h = (loc.hash || '').slice(1);
+    if (page === 'home' && h && LEGACY_HASH[h]) return LEGACY_HASH[h];
+    if (route.alias) return PAGES[page].path + (route.section ? `/${route.section}` : '');
+    return null;
+  })();
+  useLayoutEffect(() => {
+    if (legacyTarget) navigate(legacyTarget, { replace: true });
+  }, [legacyTarget, navigate]);
+
+  // ── Sections visibles (réglages admin) ───────────────────────────────────
+  const [adminSections, setAdminSections] = useState(null);
   useEffect(() => {
     api.publicSections()
-      .then((r) => Array.isArray(r?.sections) && r.sections.length && setSections(r.sections))
+      .then((r) => { if (Array.isArray(r?.sections) && r.sections.length) setAdminSections(r.sections); })
       .catch(() => {});
   }, []);
+  const pageSections = useMemo(() => {
+    const out = visibleSections(adminSections);
+    const currentHidden = !out.creations.includes('current') || !(data.currently || []).length;
+    if (currentHidden) out.home = out.home.filter((id) => id !== 'now');
+    return out;
+  }, [adminSections, data.currently]);
 
-  useEffect(() => { localStorage.setItem('portfolio_lang', lang); }, [lang]);
+  // ── État de navigation ───────────────────────────────────────────────────
+  const [section, setSection] = useState(route.section);
+  const [focusProject, setFocusProject] = useState(null);
+  const [focusTrack, setFocusTrack] = useState(null);
+  const [intro, setIntro] = useState(null);
+  const prefsRef = useRef({ reduced: false, paused: false });
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const pathRef = useRef(loc.pathname);
+  pathRef.current = loc.pathname;
+  const smoothNext = useRef(false);
 
-  useEffect(() => {
-    localStorage.setItem('portfolio_mode', mode);
-    document.body.classList.add('mode-transitioning');
-    document.body.classList.toggle('mode-light', mode === 'light');
-    const tid = setTimeout(() => document.body.classList.remove('mode-transitioning'), 520);
-    return () => clearTimeout(tid);
-  }, [mode]);
+  useEffect(() => { setSection(route.section); }, [loc.key]); // eslint-disable-line
 
-  useEffect(() => {
-    const ff = tweaks.fontStyle === 'humanist'
-      ? "'Georgia','Times New Roman',serif"
-      : "'Space Grotesk',sans-serif";
-    document.querySelectorAll('h1,h2,h3').forEach((el) => (el.style.fontFamily = ff));
-  }, [tweaks.fontStyle]);
-
-  useEffect(() => {
-    if ('scrollRestoration' in window.history) {
-      window.history.scrollRestoration = 'manual';
+  const go = useCallback((path, opts = {}) => {
+    const target = parseRoute(String(path).split(/[?#]/)[0]).page;
+    const { reduced, paused } = prefsRef.current;
+    const withIntro = INTRO_PAGES.has(target) && target !== pageRef.current && !reduced && !paused && !opts.noIntro;
+    if (withIntro) {
+      setIntro({ page: target, path, key: Date.now() });
+      return;
     }
-    const saved = sessionStorage.getItem('portfolio_scrollY');
-    const y = saved == null ? 0 : Number(saved);
-    if (Number.isFinite(y) && y > 0) {
-      requestAnimationFrame(() => window.scrollTo(0, y));
+    smoothNext.current = false;
+    navigate(path, { replace: !!opts.replace });
+  }, [navigate]);
+
+  const goSection = useCallback((id, hint) => {
+    const p = hint || pageOfSection(id);
+    const path = sectionPath(p, id);
+    if (p === pageRef.current) {
+      if (pathRef.current === path) { scrollToId(id, !prefsRef.current.reduced); setSection(id); return; }
+      smoothNext.current = !prefsRef.current.reduced;
+      navigate(path);
+      return;
     }
+    go(path);
+  }, [go, navigate]);
+
+  // ── Défilement : section visée, haut de page ou position mémorisée ───────
+  // La première entrée d'un chargement a toujours la clé « default » : on y joint
+  // l'adresse, sinon ouvrir une autre page reprendrait la position de la précédente.
+  const scrollKey = `${loc.key}|${loc.pathname}`;
+  const first = useRef(true);
+  const restore = useRef({ y: null, id: null, until: 0 });
+  useEffect(() => {
+    if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
   }, []);
+  useLayoutEffect(() => {
+    if (legacyTarget) return;
+    const saved = readScrolls()[scrollKey];
+    const until = Date.now() + 2500;
+    if ((navType === 'POP' || first.current) && saved != null && saved > 0) {
+      restore.current = { y: saved, id: null, until };
+      window.scrollTo(0, saved);
+    } else if (route.section) {
+      restore.current = { y: null, id: route.section, until };
+      const smooth = smoothNext.current;
+      smoothNext.current = false;
+      requestAnimationFrame(() => scrollToId(route.section, smooth));
+    } else {
+      restore.current = { y: null, id: null, until: 0 };
+      window.scrollTo(0, 0);
+      if (!first.current) {
+        const h = document.querySelector('#bn-main h1');
+        if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+      }
+    }
+    first.current = false;
+  }, [loc.key]); // eslint-disable-line
 
+  // Le contenu arrive après coup et décale la page : on revise la cible.
+  useEffect(() => {
+    const r = restore.current;
+    if (Date.now() > r.until) return;
+    if (r.y != null) window.scrollTo(0, r.y);
+    else if (r.id) scrollToId(r.id, false);
+  }, [loaded, worldsLoading, worlds, adminSections]);
+  useEffect(() => {
+    const stop = () => { restore.current.until = 0; };
+    window.addEventListener('wheel', stop, { passive: true });
+    window.addEventListener('touchmove', stop, { passive: true });
+    window.addEventListener('keydown', stop);
+    return () => {
+      window.removeEventListener('wheel', stop);
+      window.removeEventListener('touchmove', stop);
+      window.removeEventListener('keydown', stop);
+    };
+  }, []);
   useEffect(() => {
     let raf = 0;
-    const fn = () => {
-      scrollRef.current = window.scrollY;
+    const onScroll = () => {
       if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        sessionStorage.setItem('portfolio_scrollY', String(window.scrollY));
-      });
+      raf = requestAnimationFrame(() => { raf = 0; saveScroll(scrollKey, window.scrollY); });
     };
-    window.addEventListener('scroll', fn, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', fn);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, []);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
+  }, [scrollKey]);
 
-  useEffect(() => {
-    const ids = ['hero', 'projects', 'photos', 'music', 'about', 'education', 'experience', 'contact', 'current'];
-    const obs = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => { if (e.isIntersecting) activeSectionRef.current = e.target.id; });
-      },
-      { threshold: 0.45 },
-    );
-    ids.forEach((id) => { const el = document.getElementById(id); if (el) obs.observe(el); });
-    return () => obs.disconnect();
-  }, []);
+  const searchData = useMemo(() => ({ projects: data.projects, tracks: data.tracks, worlds }), [data.projects, data.tracks, worlds]);
 
-  useEffect(() => {
-    const fn = (e) => {
-      if (e.data?.type === '__activate_edit_mode') setTweaksVisible(true);
-      if (e.data?.type === '__deactivate_edit_mode') setTweaksVisible(false);
-    };
-    window.addEventListener('message', fn);
-    return () => window.removeEventListener('message', fn);
-  }, []);
-
-  const setTweaksValue = (next) => {
-    setTweaksState(next);
-    try { localStorage.setItem('portfolio_tweaks', JSON.stringify(next)); } catch { /* ignore */ }
-  };
-
-  const bodyFont = lang === 'ko' ? "'Noto Sans KR','Inter',sans-serif" : "'Inter',sans-serif";
+  const routing = useMemo(() => ({
+    page, section, setSection, go, goSection, pageSections, data, worlds, worldsLoading, searchData,
+    focusProject, setFocusProject, focusTrack, setFocusTrack,
+  }), [page, section, go, goSection, pageSections, data, worlds, worldsLoading, searchData, focusProject, focusTrack]);
 
   return (
-    <div style={{ fontFamily: bodyFont, minHeight: '100vh', position: 'relative' }}>
-      <ScrollProgress accent={accent} />
-      <AmbientCanvas scrollRef={scrollRef} activeSectionRef={activeSectionRef} accent={accent} mode={mode} />
-      <CursorEffect accent={accent} activeSectionRef={activeSectionRef} />
+    <SiteProvider routing={routing}>
+      <PublicInner
+        prefsRef={prefsRef}
+        intro={intro}
+        onIntroCovered={() => { if (intro) { smoothNext.current = false; navigate(intro.path); } }}
+        onIntroDone={() => setIntro(null)}
+      />
+    </SiteProvider>
+  );
+}
 
-      <div style={{ position: 'relative', zIndex: 1 }}>
-        <Nav lang={lang} setLang={setLang} t={t} accent={accent} mode={mode}
-             toggleMode={() => setMode((m) => (m === 'dark' ? 'light' : 'dark'))}
-             sections={sections} />
-        <Hero t={t} lang={lang} accent={accent} mode={mode} />
-        {sections.map((s) => {
-          if (!s.visible) return null;
-          switch (s.id) {
-            case 'projects':   return <Projects key="projects" t={t} lang={lang} accent={accent} items={data.projects} />;
-            case 'photos':     return <Photos key="photos" t={t} accent={accent} items={data.photos} />;
-            case 'music':      return <Music key="music" t={t} accent={accent} tracks={data.tracks} />;
-            case 'about':      return <About key="about" t={t} accent={accent} />;
-            case 'education':  return <Education key="education" t={t} lang={lang} accent={accent} items={data.education} />;
-            case 'experience': return <Experience key="experience" t={t} lang={lang} accent={accent} items={data.experience} />;
-            case 'current':    return <CurrentlyBuilding key="current" lang={lang} accent={accent} items={data.currently} />;
-            case 'contact':    return <Contact key="contact" t={t} accent={accent} />;
-            default: return null;
-          }
-        })}
-        <Footer t={t} accent={accent} onEaster={() => setEaster(true)} />
+const PAGE_COMPONENTS = { home: HomePage, profil: ProfilPage, creations: CreationsPage, notfound: NotFoundPage };
+
+function PublicInner({ prefsRef, intro, onIntroCovered, onIntroDone }) {
+  const { t, page, section, theme, reduced, paused } = useSite();
+  prefsRef.current = { reduced, paused };
+  useSearchShortcut();
+  const meta = {
+    home: [undefined, undefined],
+    profil: [t('profil'), t('hireText')],
+    creations: [t('creations'), t('createText')],
+    notfound: [t('notFound'), undefined],
+  }[page] || [undefined, undefined];
+  usePageMeta(meta[0], meta[1]);
+
+  const Page = PAGE_COMPONENTS[page] || NotFoundPage;
+  const mood = page === 'home' ? 'home' : page === 'notfound' ? 'notfound' : (section || page);
+  return (
+    <>
+      <a href="#bn-main" className="bn-skip" onClick={(e) => { e.preventDefault(); document.getElementById('bn-main')?.focus(); }}>{t('skip')}</a>
+      <Atmosphere theme={theme} accentRgb={ACCENT.rgb} mood={mood} still={reduced} paused={paused} />
+      <div className="bn-grain" aria-hidden="true" />
+      <CursorFX enabled={!reduced} accentRgb={theme === 'day' ? ACCENT.inkRgb : ACCENT.rgb} />
+      <div className="bn-shell">
+        <Header />
+        <main id="bn-main" tabIndex={-1} className={`bn-main${page === 'home' ? ' bn-main--home' : ''}`}>
+          <Page key={page} />
+        </main>
+        <Footer />
       </div>
-
-      <EasterEgg visible={easter} onClose={() => setEaster(false)} accent={accent} />
-      <TweaksPanel tweaks={tweaks} setTweaks={setTweaksValue} visible={tweaksVisible} />
-      <FloatingPauseButton accent={accent} />
-    </div>
+      <Dialogs />
+      {intro && <PageIntro key={intro.key} intro={intro} onCovered={onIntroCovered} onDone={onIntroDone} />}
+    </>
   );
 }
