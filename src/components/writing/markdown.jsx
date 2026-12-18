@@ -10,6 +10,8 @@ import { CharacterLink, KoreanTerm } from './tokens';
 //   **bold**, *italic*, `code`, [label](url) (http/https/relative only),
 //   ASCII / box-drawing art preserved verbatim in <pre>,
 //   [[perso:slug|Label]] and {{kr:term}} custom tokens.
+// ctx.ink (optional) recolors bold, headings, quotes and rules for light
+// backgrounds — the map's parchment panels use it.
 
 const ACC = '#c9a8e8';
 
@@ -58,7 +60,7 @@ function parseInline(text, ctx, keyPrefix) {
       const entry = ctx.glossary?.find((g) => (g.termKr || '').trim() === term) || null;
       nodes.push(<KoreanTerm key={key} term={term} entry={entry} accent={ctx.accent} />);
     } else if (bold !== undefined) {
-      nodes.push(<strong key={key} style={{ color: '#ede8f8', fontWeight: 700 }}>{parseInline(bold, ctx, key)}</strong>);
+      nodes.push(<strong key={key} style={{ color: ctx.ink || '#ede8f8', fontWeight: 700 }}>{parseInline(bold, ctx, key)}</strong>);
     } else if (italic !== undefined) {
       nodes.push(<em key={key}>{parseInline(italic, ctx, key)}</em>);
     } else if (code !== undefined) {
@@ -136,7 +138,7 @@ export function renderMarkdown(content, ctx = {}) {
 
     // Horizontal rule
     if (/^\s*---+\s*$/.test(line)) {
-      blocks.push(<hr key={`b${blocks.length}`} style={{ border: 'none', borderTop: '1px solid rgba(80,50,130,0.3)', margin: '28px 0' }} />);
+      blocks.push(<hr key={`b${blocks.length}`} style={{ border: 'none', borderTop: `1px solid ${ctx.ink ? 'rgba(59,41,25,0.3)' : 'rgba(80,50,130,0.3)'}`, margin: '28px 0' }} />);
       i += 1;
       continue;
     }
@@ -150,7 +152,7 @@ export function renderMarkdown(content, ctx = {}) {
       blocks.push(
         <p key={key} style={{
           fontFamily: "'Space Grotesk',sans-serif", fontWeight: 700,
-          fontSize: size, color: '#ede8f8', margin: '8px 0 16px', letterSpacing: '-0.3px',
+          fontSize: size, color: ctx.ink || '#ede8f8', margin: '8px 0 16px', letterSpacing: '-0.3px',
         }}>{parseInline(h[2], ctx, key)}</p>,
       );
       i += 1;
@@ -167,8 +169,8 @@ export function renderMarkdown(content, ctx = {}) {
       const key = `b${blocks.length}`;
       blocks.push(
         <blockquote key={key} style={{
-          borderLeft: `3px solid rgba(201,168,232,0.4)`, paddingLeft: 18, margin: '0 0 22px',
-          color: 'rgba(200,192,216,0.85)', fontStyle: 'italic', lineHeight: 1.85,
+          borderLeft: `3px solid ${ctx.ink ? 'rgba(59,41,25,0.3)' : 'rgba(201,168,232,0.4)'}`, paddingLeft: 18, margin: '0 0 22px',
+          color: ctx.ink ? 'inherit' : 'rgba(200,192,216,0.85)', fontStyle: 'italic', lineHeight: 1.85,
         }}>{buf.map((b, j) => <Fragment key={j}>{parseInline(b, ctx, `${key}-${j}`)}{j < buf.length - 1 && <br />}</Fragment>)}</blockquote>,
       );
       continue;

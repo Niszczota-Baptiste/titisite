@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMobile } from '../../../hooks/useIsMobile';
-import { hexToRgb } from '../tokens';
+import { DESK, DESK_EDGE, SERIF } from './paper';
 import { Map2D } from './Map2D';
 import { MapHud, zoneMatches } from './MapHud';
 import { ZonePanel } from './ZonePanel';
@@ -33,7 +33,8 @@ export function WritingWorldMap({ map, accent, characters = [], glossary = [], o
   const [selectedId, setSelectedId] = useState(null);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
-  const [dayMode, setDayMode] = useState(false);
+  // La page en plein jour par défaut ; la bougie est un choix du lecteur.
+  const [dayMode, setDayMode] = useState(true);
   const [mode, setModeState] = useState(() => {
     try { return localStorage.getItem(MODE_KEY) === '2d' ? '2d' : '3d'; } catch { return '3d'; }
   });
@@ -42,7 +43,6 @@ export function WritingWorldMap({ map, accent, characters = [], glossary = [], o
     try { localStorage.setItem(MODE_KEY, m); } catch { /* ignore */ }
   };
 
-  const rgb = hexToRgb(accent) || '201,168,232';
   const zones = map.zones;
 
   // Lazy mount: the WebGL context (and the three.js chunk) only spin up when
@@ -75,15 +75,15 @@ export function WritingWorldMap({ map, accent, characters = [], glossary = [], o
       role="region"
       aria-label="Carte interactive du monde"
       style={{
-        position: 'relative', overflow: 'hidden', borderRadius: 18,
+        position: 'relative', overflow: 'hidden', borderRadius: 14,
         height: isMobile ? 'min(74vh, 560px)' : 'clamp(440px, 64vh, 700px)',
-        border: `1px solid rgba(${rgb},0.28)`,
-        background: 'radial-gradient(ellipse at 50% 30%, rgba(30,18,58,0.8), rgba(8,5,18,0.95))',
-        boxShadow: `0 24px 80px rgba(0,0,0,0.5), inset 0 0 120px rgba(${rgb},0.05)`,
+        border: `1px solid ${DESK_EDGE}`,
+        background: DESK,
+        boxShadow: '0 24px 80px rgba(0,0,0,0.5)',
       }}
     >
       {mode === '3d' && visible && (
-        <Suspense fallback={<Loading accent={accent} rgb={rgb} />}>
+        <Suspense fallback={<Loading />}>
           <MapScene
             zones={zones}
             biomeKey={map.biome}
@@ -100,12 +100,11 @@ export function WritingWorldMap({ map, accent, characters = [], glossary = [], o
           />
         </Suspense>
       )}
-      {mode === '3d' && !visible && <Loading accent={accent} rgb={rgb} />}
+      {mode === '3d' && !visible && <Loading />}
       {mode === '2d' && (
         <Map2D
           map={map}
           zones={zones}
-          accent={accent}
           hoveredId={hoveredId}
           selectedId={selectedId}
           dimmedIds={dimmedIds}
@@ -121,7 +120,6 @@ export function WritingWorldMap({ map, accent, characters = [], glossary = [], o
         setSearch={setSearch}
         category={category}
         setCategory={setCategory}
-        accent={accent}
         compact={isMobile}
         mode={mode}
         setMode={setMode}
@@ -132,7 +130,6 @@ export function WritingWorldMap({ map, accent, characters = [], glossary = [], o
       {selected && (
         <ZonePanel
           zone={selected}
-          accent={accent}
           characters={characters}
           glossary={glossary}
           onClose={() => setSelectedId(null)}
@@ -154,20 +151,20 @@ export function WritingWorldMap({ map, accent, characters = [], glossary = [], o
   );
 }
 
-function Loading({ accent, rgb }) {
+function Loading() {
   return (
     <div style={{
       position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
       alignItems: 'center', justifyContent: 'center', gap: 12,
     }}>
       <div style={{
-        width: 38, height: 38, borderRadius: '50%',
-        border: `2px solid rgba(${rgb},0.2)`, borderTopColor: accent,
+        width: 34, height: 34, borderRadius: '50%',
+        border: '2px solid rgba(233,218,187,0.18)', borderTopColor: '#e9dabb',
         animation: 'wmap-spin 0.9s linear infinite',
       }} />
       <style>{'@keyframes wmap-spin { to { transform: rotate(360deg); } }'}</style>
-      <p style={{ fontFamily: "'Space Mono',monospace", fontSize: 11, color: 'rgba(180,170,200,0.65)' }}>
-        chargement de la carte…
+      <p style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: 13, color: 'rgba(233,218,187,0.7)' }}>
+        on déroule la carte…
       </p>
     </div>
   );

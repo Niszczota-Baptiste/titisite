@@ -316,7 +316,7 @@ export function MapEditor({ projectId, workId }) {
             accent={project?.accentColor || ACC}
             quality="high"
             intro={false}
-            dayMode={false}
+            dayMode
             hoveredId={hoveredId}
             selectedId={selectedId}
             dimmedIds={new Set()}

@@ -1,13 +1,13 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Stars } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { AMBIANCES } from './presets';
+import { PAPER_AMBIANCES, RUBRIC_CSS } from './paper';
 import { buildWorld } from './terrain';
 import { SmoothTerrain } from './SmoothTerrain';
 import { ZoneMarker } from './ZoneMarker';
 import { CameraRig, HOME_POS } from './CameraRig';
-import { Connections, Fireflies, GroundFog } from './effects';
+import { Connections } from './effects';
 
 // The whole three.js side of the map lives behind this default export so that
 // React.lazy keeps three/fiber/drei out of the main bundle.
@@ -22,41 +22,47 @@ const clampToWorld = (x, z, radius) => {
   return [(x / r) * radius, (z / r) * radius];
 };
 
-// Smoothly drives sky, fog and lights toward the active ambiance so the
-// day/night toggle feels like a sunrise, not a switch.
+// Smoothly drives the page colour (background + fog), and the lights toward
+// the active ambiance, so day ↔ candlelight feels like a lamp being lit.
 function Atmosphere({ ambiance, scale = 1, quality }) {
   const { scene } = useThree();
   const sun = useRef();
   const hemi = useRef();
+  const fill = useRef();
   const target = useMemo(() => ({
-    sky: new THREE.Color(ambiance.sky),
+    paper: new THREE.Color(ambiance.paper),
     sun: new THREE.Color(ambiance.sun),
+    sky: new THREE.Color(ambiance.hemiSky),
+    ground: new THREE.Color(ambiance.hemiGround),
   }), [ambiance]);
 
   useEffect(() => {
-    if (!(scene.background instanceof THREE.Color)) scene.background = new THREE.Color(ambiance.sky);
-    if (!scene.fog) scene.fog = new THREE.Fog(ambiance.sky, 55 * scale, 150 * scale);
-  }, [scene, ambiance.sky, scale]);
+    if (!(scene.background instanceof THREE.Color)) scene.background = new THREE.Color(ambiance.paper);
+    if (!scene.fog) scene.fog = new THREE.Fog(ambiance.paper, 60 * scale, 150 * scale);
+  }, [scene, ambiance.paper, scale]);
 
   useFrame((_, delta) => {
     const k = 1 - Math.exp(-2.2 * delta);
-    if (scene.background instanceof THREE.Color) scene.background.lerp(target.sky, k);
-    if (scene.fog) scene.fog.color.lerp(target.sky, k);
+    if (scene.background instanceof THREE.Color) scene.background.lerp(target.paper, k);
+    if (scene.fog) scene.fog.color.lerp(target.paper, k);
     if (sun.current) {
       sun.current.color.lerp(target.sun, k);
       sun.current.intensity = THREE.MathUtils.damp(sun.current.intensity, ambiance.sunIntensity, 2.2, delta);
     }
     if (hemi.current) {
+      hemi.current.color.lerp(target.sky, k);
+      hemi.current.groundColor.lerp(target.ground, k);
       hemi.current.intensity = THREE.MathUtils.damp(hemi.current.intensity, ambiance.hemi, 2.2, delta);
     }
+    if (fill.current) fill.current.intensity = THREE.MathUtils.damp(fill.current.intensity, ambiance.fill, 2.2, delta);
   });
 
   return (
     <>
-      <hemisphereLight ref={hemi} args={['#b8c4e8', '#1a1426', 0.5]} />
-      {/* Soleil : seule lumière qui porte des ombres (arbres, bâtiments, reliefs). */}
+      <hemisphereLight ref={hemi} args={[ambiance.hemiSky, ambiance.hemiGround, ambiance.hemi]} />
+      {/* Soleil (ou bougie) : seule lumière qui porte des ombres. */}
       <directionalLight
-        ref={sun} position={[18 * scale, 28 * scale, 10 * scale]} intensity={1} color={ambiance.sun}
+        ref={sun} position={[18 * scale, 28 * scale, 10 * scale]} intensity={ambiance.sunIntensity} color={ambiance.sun}
         castShadow
         shadow-mapSize={quality === 'low' ? [1024, 1024] : [2048, 2048]}
         shadow-bias={-0.0004}
@@ -68,14 +74,14 @@ function Atmosphere({ ambiance, scale = 1, quality }) {
         shadow-camera-near={1}
         shadow-camera-far={110 * scale}
       />
-      {/* Contre-jour côté caméra : les versants sud/est restent lisibles la nuit */}
-      <directionalLight position={[24, 14, 30]} intensity={0.9} color="#9fa8d8" />
+      {/* Contre-jour doux côté caméra : les versants sud/est restent lisibles */}
+      <directionalLight ref={fill} position={[24, 14, 30]} intensity={ambiance.fill} color="#f3e2c4" />
     </>
   );
 }
 
 function SceneContent({
-  zones, biomeKey, terrain, accent, quality, dayMode,
+  zones, biomeKey, terrain, quality, dayMode,
   hoveredId, selectedId, dimmedIds,
   onHover, onSelect, editable, onZoneMove, onZoneMoveEnd, intro,
 }) {
@@ -86,7 +92,7 @@ function SceneContent({
   // move by deltas — the building stays under the hand.
   const drag = useRef(null);
   const [introRunning, setIntroRunning] = useState(intro);
-  const ambiance = AMBIANCES[dayMode ? 'jour' : 'nuit'];
+  const ambiance = PAPER_AMBIANCES[dayMode ? 'jour' : 'nuit'];
 
   // One world build shared by terrain, markers, roads and the camera: heights,
   // biomes, carved paths and bridges all come from the same grids.
@@ -116,16 +122,11 @@ function SceneContent({
   return (
     <>
       <Atmosphere ambiance={ambiance} scale={world.grid / 48} quality={quality} />
-      <pointLight position={[0, 16, 0]} intensity={dayMode ? 10 : 60} distance={70} color={accent} />
-
-      {ambiance.stars && (
-        <Stars radius={120} depth={40} count={quality === 'low' ? 700 : 1800} factor={3.2} fade speed={0.6} />
-      )}
       <SmoothTerrain
         world={world}
         zones={zones}
         quality={quality}
-        waterColor={world.terrain.waterColor || ambiance.water}
+        dayMode={dayMode}
         groundProps={editable ? {
           onPointerMove: (e) => {
             const d = drag.current;
@@ -137,16 +138,13 @@ function SceneContent({
           },
         } : {}}
       />
-      <GroundFog color={dayMode ? '#ffffff' : accent} level={world.waterLevel} quality={quality} spread={world.grid * 0.75} />
-      {!dayMode && <Fireflies count={quality === 'low' ? 50 : 140} color={accent} baseY={world.waterLevel + 1} radius={world.grid / 2} />}
-      <Connections world={world} accent={accent} activeId={activeId} />
+      <Connections world={world} accent={RUBRIC_CSS} activeId={activeId} />
 
       {zones.map((zone) => (
         <ZoneMarker
           key={zone.id}
           zone={zone}
           groundY={world.heightAt(zone.x, zone.z)}
-          accent={accent}
           hovered={hoveredId === zone.id}
           selected={selectedId === zone.id}
           dimmed={dimmedIds.has(zone.id)}

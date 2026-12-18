@@ -163,8 +163,11 @@ Single-process Node app:
   work (`writing_works.map_biome`/`map_terrain`, three.js lazy-loaded 3D +
   auto-generated 2D, on the reader page). The grids stay per-cell (what the
   brush edits); `map/relief.js` smooths them into ONE continuous relief shared
-  by the smooth 3D (`SmoothTerrain`, `meshes.js`) and the shaded-relief 2D
-  (`Map2D#paintRelief`) — admin editors keep the per-cell `paintWorld`. `writing_map_zones` rows are scoped
+  by the 3D (`SmoothTerrain`, `meshes.js`) and the 2D (`parchment.js#paintParchment`,
+  also the atlas) — admin editors keep the per-cell `paintWorld`. The look is a
+  **book map** (paper, sepia ink, watercolor wash, red-ink journeys; day by
+  default, candle at night): palette and DOM sheet styles in `map/paper.js` —
+  no glow, particles or glossy water. `writing_map_zones` rows are scoped
   by `worldmap_id` or `work_id` and either link an existing
   work/character/glossary term (content resolved at read time) or are
   free-form.

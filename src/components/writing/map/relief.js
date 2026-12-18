@@ -179,14 +179,66 @@ export function reliefColors(world, field) {
   return out;
 }
 
-// Teintes de l'eau dérivées de sa couleur : lagon clair près des rives,
-// bleu profond au large, écume presque blanche.
-export function waterTints(waterHex) {
-  const [r, g, b] = hexRgb(waterHex || '#2e7da8');
-  const mix = (c, t, k) => c.map((x, i) => x + (t[i] - x) * k);
-  return {
-    deep: mix([r, g, b], [0.02, 0.05, 0.12], 0.45),
-    shallow: mix([r, g, b], [0.45, 0.86, 0.85], 0.55),
-    foam: [0.93, 0.97, 1],
-  };
+// Distance à la côte, en cases, pour chaque échantillon d'eau (0 sur terre).
+// Chanfrein 8-voisins à deux passes, amorcé à la position sous-échantillon
+// où le relief coupe le niveau de l'eau — les lignes d'écho qui suivent les
+// rivages (2D et 3D) en sont les courbes de niveau.
+export function coastDistance(field) {
+  const { n, R, h, waterLevel: W } = field;
+  const d = new Float32Array(n * n).fill(1e9);
+  for (let v = 0; v < n; v++) {
+    for (let u = 0; u < n; u++) {
+      const i = v * n + u;
+      const hw = h[i];
+      if (hw >= W) { d[i] = 0; continue; }
+      const seed = (j) => {
+        const hl = h[j];
+        if (hl < W) return;
+        const t = (W - hw) / Math.max(1e-6, hl - hw);
+        if (t < d[i]) d[i] = t;
+      };
+      if (u > 0) seed(i - 1);
+      if (u < n - 1) seed(i + 1);
+      if (v > 0) seed(i - n);
+      if (v < n - 1) seed(i + n);
+    }
+  }
+  const D = Math.SQRT2;
+  for (let v = 0; v < n; v++) {
+    for (let u = 0; u < n; u++) {
+      const i = v * n + u;
+      let m = d[i];
+      if (u > 0) m = Math.min(m, d[i - 1] + 1);
+      if (v > 0) {
+        m = Math.min(m, d[i - n] + 1);
+        if (u > 0) m = Math.min(m, d[i - n - 1] + D);
+        if (u < n - 1) m = Math.min(m, d[i - n + 1] + D);
+      }
+      d[i] = m;
+    }
+  }
+  for (let v = n - 1; v >= 0; v--) {
+    for (let u = n - 1; u >= 0; u--) {
+      const i = v * n + u;
+      let m = d[i];
+      if (u < n - 1) m = Math.min(m, d[i + 1] + 1);
+      if (v < n - 1) {
+        m = Math.min(m, d[i + n] + 1);
+        if (u < n - 1) m = Math.min(m, d[i + n + 1] + D);
+        if (u > 0) m = Math.min(m, d[i + n - 1] + D);
+      }
+      d[i] = m;
+    }
+  }
+  for (let i = 0; i < n * n; i++) d[i] = Math.min(d[i], n) / R;
+  return blur(d, n, 1, 1);
+}
+
+// Part d'eau dans un large voisinage (0..1) : la haute mer s'y distingue des
+// rivières et des étangs, qui ne reçoivent pas de lignes d'écho.
+export function openWater(field, radiusCells = 2.2) {
+  const { n, R, h, waterLevel: W } = field;
+  const m = new Float32Array(n * n);
+  for (let i = 0; i < n * n; i++) m[i] = h[i] < W ? 1 : 0;
+  return blur(m, n, Math.max(1, Math.round(R * radiusCells)), 2);
 }

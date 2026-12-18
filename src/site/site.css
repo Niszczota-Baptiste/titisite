@@ -950,3 +950,7 @@ button.bn-pd-window { cursor: zoom-in; }
   .bn-pd-intro, .bn-pd-show { animation: none; }
   .bn-pd-window, .bn-pd-show:hover .bn-pd-window { transform: none; }
 }
+
+/* Cartes de l'espace Écriture : champ de recherche sur papier */
+html.bn-site .bn-map-search::placeholder { color: rgba(59, 41, 25, 0.5); font-style: italic; }
+html.bn-site .bn-map-search::-webkit-search-cancel-button { filter: sepia(1) saturate(0.6); }

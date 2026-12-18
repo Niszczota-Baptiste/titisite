@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { pigmentHex } from './paper';
 
 // Géométries de la carte 3D, fusionnées en aussi peu de maillages que
 // possible (couleurs par sommet, un seul matériau) : le relief = 1 appel de
-// rendu, toute la végétation = 1, chaque bâtiment = 2. Style « miniature » :
-// relief lisse (relief.js), arbres et rochers en formes douces, blocs des
-// bâtiments aux arêtes arrondies — on quitte l'aspect cubique.
+// rendu, toute la végétation = 1, chaque bâtiment = 2. Style « maquette de
+// livre » : relief lisse (relief.js), couleurs passées au filtre aquarelle de
+// paper.js, arbres et rochers en formes douces cernées d'encre, blocs des
+// bâtiments aux arêtes arrondies.
 
 // sRGB (0..1) → linéaire : les couleurs de sommets sont lues en linéaire.
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -39,6 +41,45 @@ class Merger {
     geo.computeBoundingSphere();
     return geo;
   }
+}
+
+// Couleur d'aquarelle (sRGB → THREE.Color linéaire).
+function tonedColor(hex, opts) {
+  const [r, g, b] = pigmentHex(hex, opts);
+  return new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
+}
+
+// Contour à l'encre : la coque du maillage, gonflée le long des normales et
+// vue de dos — le trait de plume autour des arbres et des bâtiments.
+export function makeInkOutline(thickness, color = '#3b2919') {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+      uThick: { value: thickness },
+      uColor: { value: new THREE.Color(color) },
+    },
+    vertexShader: `
+      #include <common>
+      #include <fog_pars_vertex>
+      uniform float uThick;
+      void main() {
+        vec3 transformed = position + normal * uThick;
+        vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      #include <common>
+      #include <fog_pars_fragment>
+      uniform vec3 uColor;
+      void main() {
+        gl_FragColor = vec4(uColor, 1.0);
+        #include <fog_fragment>
+        #include <colorspace_fragment>
+      }`,
+    side: THREE.BackSide,
+    fog: true,
+  });
 }
 
 // Gabarits (unitaires), créés une fois.
@@ -101,13 +142,13 @@ export function buildReliefGeometry(field, colors) {
   return geo;
 }
 
-// Hauteurs du relief encodées dans une texture (R = h / maxH), lue par l'eau
-// pour sa profondeur, donc ses teintes, sa transparence et son écume.
-export function buildHeightTexture(field, maxH) {
-  const { n, h } = field;
+// Distance à la côte (R, en cases / maxD) et part de haute mer (G), lues
+// par la mer de papier pour son lavis et ses lignes d'écho.
+export function buildCoastTexture(dist, open, n, maxD) {
   const data = new Uint8Array(n * n * 4);
   for (let i = 0; i < n * n; i++) {
-    data[i * 4] = Math.max(0, Math.min(255, Math.round((h[i] / maxH) * 255)));
+    data[i * 4] = Math.round(Math.min(1, dist[i] / maxD) * 255);
+    data[i * 4 + 1] = Math.round(Math.min(1, Math.max(0, open[i])) * 255);
     data[i * 4 + 3] = 255;
   }
   const tex = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
@@ -127,7 +168,7 @@ export function buildDecorGeometry(world, field, zones, rng, quality) {
   const T = templates();
   const buf = new Merger();
   const cache = new Map();
-  const C = (hex) => { if (!cache.has(hex)) cache.set(hex, new THREE.Color(hex)); return cache.get(hex); };
+  const C = (hex) => { if (!cache.has(hex)) cache.set(hex, tonedColor(hex, { sat: 0.68, soft: 0.1 })); return cache.get(hex); };
   const vary = (hex, amt = 0.08) => {
     const c = C(hex).clone();
     const f = 1 + (rng() - 0.5) * amt * 2;
@@ -311,10 +352,14 @@ export function buildBoxes(boxes, accentHex) {
   const solid = new Merger();
   const glow = new Merger();
   const cache = new Map();
-  const C = (hex) => { if (!cache.has(hex)) cache.set(hex, new THREE.Color(hex)); return cache.get(hex); };
+  const C = (hex, glowing) => {
+    const key = `${hex}|${glowing ? 1 : 0}`;
+    if (!cache.has(key)) cache.set(key, glowing ? new THREE.Color(hex) : tonedColor(hex, { sat: 0.8, soft: 0.06 }));
+    return cache.get(key);
+  };
   for (const b of boxes) {
     const target = b.color === 'accent' ? glow : solid;
-    target.add(roundedBox(b.w, b.h, b.d), mat(b.x, b.y, b.z, 1, 1, 1), C(b.color === 'accent' ? accentHex : b.color));
+    target.add(roundedBox(b.w, b.h, b.d), mat(b.x, b.y, b.z, 1, 1, 1), b.color === 'accent' ? C(accentHex, true) : C(b.color));
   }
   return { solid: solid.build(), glow: glow.n ? glow.build() : null };
 }
