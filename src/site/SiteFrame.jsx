@@ -4,7 +4,7 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Dialogs, Footer, useSearchShortcut } from './Chrome';
-import { Atmosphere, CursorFX } from './fx';
+import { Atmosphere } from './fx';
 import { pageOfSection, sectionPath } from './routes';
 import { SiteProvider, useSite } from './SiteContext';
 import { ACCENT } from './strings';
@@ -17,7 +17,6 @@ function FrameInner({ children, mood }) {
       <a href="#bn-main" className="bn-skip" onClick={(e) => { e.preventDefault(); document.getElementById('bn-main')?.focus(); }}>{t('skip')}</a>
       <Atmosphere theme={theme} accentRgb={ACCENT.rgb} mood={mood} still={reduced} paused={paused} />
       <div className="bn-grain" aria-hidden="true" />
-      <CursorFX enabled={!reduced} accentRgb={theme === 'day' ? ACCENT.inkRgb : ACCENT.rgb} />
       <div className="bn-shell">
         <main id="bn-main" tabIndex={-1} className="bn-main bn-main--sub">{children}</main>
         <Footer />

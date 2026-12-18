@@ -10,7 +10,7 @@ import { api } from '../api/client';
 import { useContent } from '../hooks/useContent';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { Dialogs, Footer, Header, PageIntro, useSearchShortcut } from '../site/Chrome';
-import { Atmosphere, CursorFX } from '../site/fx';
+import { Atmosphere } from '../site/fx';
 import { CreationsPage, HomePage, NotFoundPage, ProfilPage } from '../site/pages';
 import { LEGACY_HASH, PAGES, pageOfSection, parseRoute, sectionPath, visibleSections } from '../site/routes';
 import { SiteProvider, useSite } from '../site/SiteContext';
@@ -84,6 +84,8 @@ export default function Public() {
   const legacyTarget = (() => {
     const params = new URLSearchParams(loc.search);
     if (params.get('vue') === 'ecriture') return '/creations/ecriture';
+    // L'ancien bandeau « En ce moment » de l'accueil vit dans « Ce que je crée ».
+    if (loc.pathname.replace(/\/+$/, '') === '/now') return '/creations/current';
     const h = (loc.hash || '').slice(1);
     if (page === 'home' && h && LEGACY_HASH[h]) return LEGACY_HASH[h];
     if (route.alias) return PAGES[page].path + (route.section ? `/${route.section}` : '');
@@ -101,11 +103,8 @@ export default function Public() {
       .catch(() => {});
   }, []);
   const pageSections = useMemo(() => {
-    const out = visibleSections(adminSections);
-    const currentHidden = !out.creations.includes('current') || !(data.currently || []).length;
-    if (currentHidden) out.home = out.home.filter((id) => id !== 'now');
-    return out;
-  }, [adminSections, data.currently]);
+    return visibleSections(adminSections);
+  }, [adminSections]);
 
   // ── État de navigation ───────────────────────────────────────────────────
   const [section, setSection] = useState(route.section);
@@ -245,7 +244,6 @@ function PublicInner({ prefsRef, intro, onIntroCovered, onIntroDone }) {
       <a href="#bn-main" className="bn-skip" onClick={(e) => { e.preventDefault(); document.getElementById('bn-main')?.focus(); }}>{t('skip')}</a>
       <Atmosphere theme={theme} accentRgb={ACCENT.rgb} mood={mood} still={reduced} paused={paused} />
       <div className="bn-grain" aria-hidden="true" />
-      <CursorFX enabled={!reduced} accentRgb={theme === 'day' ? ACCENT.inkRgb : ACCENT.rgb} />
       <div className="bn-shell">
         <Header />
         <main id="bn-main" tabIndex={-1} className={`bn-main${page === 'home' ? ' bn-main--home' : ''}`}>

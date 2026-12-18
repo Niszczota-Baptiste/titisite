@@ -76,7 +76,7 @@ export function SiteProvider({ children, routing, forceTheme, app = false }) {
     document.body.classList.remove('mode-light');
     if (app) el.classList.add('bn-app');
     return () => {
-      el.classList.remove('bn-site', 'bn-app', 'bn-cursor-on');
+      el.classList.remove('bn-site', 'bn-app');
       ['data-theme', 'data-motion', 'data-paused'].forEach((a) => el.removeAttribute(a));
       el.setAttribute('lang', 'fr');
     };

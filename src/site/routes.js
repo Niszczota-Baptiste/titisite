@@ -3,13 +3,13 @@
 // (« Sections du site ») : voir visibleSections().
 
 export const PAGES = {
-  home: { path: '/', slug: '', alias: [], sections: ['vision', 'now', 'contact'] },
+  home: { path: '/', slug: '', alias: [], sections: ['vision', 'contact'] },
   profil: { path: '/parcours', slug: 'parcours', alias: ['profil'], sections: ['about', 'experience', 'education', 'contact'] },
   creations: { path: '/creations', slug: 'creations', alias: [], sections: ['projects', 'ecriture', 'music', 'photos', 'current'] },
 };
 export const PAGE_ICONS = { home: 'home', profil: 'route', creations: 'sparkle' };
 
-// Sections pilotées par l'admin (les autres — vision, en ce moment — sont toujours là)
+// Sections pilotées par l'admin (la vision, elle, est toujours là)
 const ADMIN_IDS = new Set(['projects', 'ecriture', 'photos', 'music', 'about', 'education', 'experience', 'current', 'contact']);
 
 // Sections tenues en tête de leur page, dans cet ordre, quel que soit l'ordre admin :
@@ -56,7 +56,7 @@ export function pageOfSection(id) {
   return Object.keys(PAGES).find((k) => PAGES[k].sections.includes(id)) || 'home';
 }
 
-export function sectionLabelKey(id) { return id === 'now' ? 'nowLabel' : id; }
+export function sectionLabelKey(id) { return id; }
 
 // Où aller pour « Me contacter » depuis une page donnée
 export function contactPage(page, pageSections) {

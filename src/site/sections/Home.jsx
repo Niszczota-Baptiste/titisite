@@ -1,12 +1,12 @@
-// Accueil : la couverture (pluie de mots + les deux portes), la vision posée
-// sur son paysage, et ce qui est en chantier en ce moment.
+// Accueil : la couverture (pluie de mots + les deux portes) et la vision posée
+// sur son paysage. Le projet en cours vit dans « Ce que je crée ».
 import { useState } from 'react';
 import { WordRain } from '../fx';
 import { Icon } from '../Icon';
 import { PAGES } from '../routes';
 import { useSite } from '../SiteContext';
 import { ACCENT, VISION_QUOTE } from '../strings';
-import { GlitchText, ProgressRing, SiteLink, currentJob, sinceOf } from './common';
+import { GlitchText, SiteLink, currentJob, sinceOf } from './common';
 
 function Door({ kind, grow, onHover, onLeave }) {
   const { t, tx, data, worlds } = useSite();
@@ -38,15 +38,13 @@ function Door({ kind, grow, onHover, onLeave }) {
   );
 }
 
+// La porte survolée s'élargit un peu (60 / 40), sans afficher de compteur.
 function Doors() {
-  const { t } = useSite();
   const [hover, setHover] = useState(null);
   const split = hover === 'hire' ? [60, 40] : hover === 'create' ? [40, 60] : [50, 50];
   return (
-    <div className="bn-doors" style={{ '--a': split[0] }}>
+    <div className="bn-doors">
       <Door kind="hire" grow={split[0]} onHover={() => setHover('hire')} onLeave={() => setHover(null)} />
-      <span className="bn-split" aria-hidden="true">{split[0]}<i>/</i>{split[1]}</span>
-      <span className="sr-only">{t('splitLabel', { a: 50, b: 50 })}</span>
       <Door kind="create" grow={split[1]} onHover={() => setHover('create')} onLeave={() => setHover(null)} />
     </div>
   );
@@ -153,25 +151,6 @@ export function VisionSection() {
         <blockquote><p>{tx(VISION_QUOTE)}</p></blockquote>
         <figcaption>— Baptiste Niszczota</figcaption>
       </figure>
-    </section>
-  );
-}
-
-export function NowStrip() {
-  const { t, tx, goSection, data } = useSite();
-  const c = (data.currently || [])[0];
-  if (!c) return null;
-  return (
-    <section id="now" className="bn-now bn-sec glass" aria-labelledby="bn-now-t">
-      <p className="bn-now-k"><span className="bn-live" aria-hidden="true" />{t('nowLabel')}</p>
-      <div className="bn-now-b">
-        <h2 id="bn-now-t" className="bn-now-title">{c.title}</h2>
-        <p className="bn-now-text">{tx(c.desc)}</p>
-      </div>
-      <ProgressRing value={c.progress} size={58} />
-      <a href="/creations/current" className="bn-btn bn-btn--ghost bn-btn--sm" onClick={(e) => { e.preventDefault(); goSection('current', 'creations'); }}>
-        {t('seeProject')}<Icon name="arrow" size={15} />
-      </a>
     </section>
   );
 }

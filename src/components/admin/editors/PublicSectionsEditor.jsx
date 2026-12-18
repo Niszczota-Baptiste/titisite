@@ -11,7 +11,7 @@ const LABELS = {
   about:      { name: 'À propos',    description: 'Bio + photo + vision', page: 'Mon parcours' },
   education:  { name: 'Formation',   description: 'Timeline scolarité', page: 'Mon parcours' },
   experience: { name: 'Expérience',  description: 'Postes et missions', page: 'Mon parcours' },
-  current:    { name: 'En cours',    description: 'Projet actuel (+ bandeau « En ce moment » de l’accueil)', page: 'Ce que je crée' },
+  current:    { name: 'En cours',    description: 'Projet actuel', page: 'Ce que je crée' },
   contact:    { name: 'Contact',     description: 'Formulaire + réseaux (accueil et Mon parcours)', page: 'Accueil · Mon parcours' },
 };
 

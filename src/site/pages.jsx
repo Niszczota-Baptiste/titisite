@@ -6,13 +6,13 @@ import { ContactBtn, NextDoor, PageHead } from './sections/common';
 import { ContactSection } from './sections/Contact';
 import { CurrentSection, PhotosSection, Pillars } from './sections/Creations';
 import { EcritureSection } from './sections/Ecriture';
-import { Hero, NowStrip, VisionSection } from './sections/Home';
+import { Hero, VisionSection } from './sections/Home';
 import { MusicSection } from './sections/Music';
 import { AboutSection, EducationSection, ExperienceSection } from './sections/Profil';
 import { ProjectsSection } from './sections/Projects';
 
 const SECTIONS = {
-  vision: VisionSection, now: NowStrip, contact: ContactSection,
+  vision: VisionSection, contact: ContactSection,
   about: AboutSection, experience: ExperienceSection, education: EducationSection,
   projects: ProjectsSection, ecriture: EcritureSection, music: MusicSection, photos: PhotosSection, current: CurrentSection,
 };

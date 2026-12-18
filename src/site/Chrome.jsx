@@ -55,9 +55,95 @@ export function Seg({ value, options, onChange, label }) {
   );
 }
 
+// Langue, dans la barre : un bouton compact (globe + code) qui ouvre un petit
+// menu vitré. Le menu est porté dans <body> : la barre flottante coupe ce qui
+// dépasse d'elle (overflow: hidden).
+function LangMenu() {
+  const { lang, setLang, t } = useSite();
+  const [pos, setPos] = useState(null);
+  const btn = useRef(null);
+  const menu = useRef(null);
+  const open = !!pos;
+  const cur = LANGS.find((l) => l.code === lang) || LANGS[0];
+  const close = (refocus) => { setPos(null); if (refocus) btn.current?.focus({ preventScroll: true }); };
+  const toggle = () => {
+    if (open) { close(); return; }
+    const r = btn.current.getBoundingClientRect();
+    setPos({ top: Math.round(r.bottom + 8), right: Math.round(window.innerWidth - r.right) });
+  };
+  useEffect(() => {
+    if (!open) return undefined;
+    const items = () => Array.from(menu.current?.querySelectorAll('[role="menuitemradio"]') || []);
+    const raf = requestAnimationFrame(() => {
+      const list = items();
+      (list.find((el) => el.getAttribute('aria-checked') === 'true') || list[0])?.focus({ preventScroll: true });
+    });
+    const onDown = (e) => {
+      if (!menu.current?.contains(e.target) && !btn.current?.contains(e.target)) close();
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); return; }
+      if (e.key === 'Tab') { close(); return; }
+      const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
+      if (!keys.includes(e.key)) return;
+      e.preventDefault();
+      const list = items();
+      const k = list.indexOf(document.activeElement);
+      const n = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1
+        : (k + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length;
+      list[n]?.focus({ preventScroll: true });
+    };
+    const onAway = () => close();
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('resize', onAway);
+    window.addEventListener('scroll', onAway, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('resize', onAway);
+      window.removeEventListener('scroll', onAway);
+    };
+  }, [open]); // eslint-disable-line
+  return (
+    <>
+      <button ref={btn} type="button" className="bn-langbtn" aria-haspopup="menu" aria-expanded={open}
+        aria-label={`${t('language')} : ${cur.native}`} title={t('language')} onClick={toggle}>
+        <Icon name="globe" size={16} className="bn-langbtn-globe" />
+        <span>{cur.label}</span>
+        <Icon name="chevronDown" size={14} className="bn-langbtn-chev" />
+      </button>
+      {open && createPortal(
+        <div ref={menu} role="menu" aria-label={t('language')} className="bn-langmenu glass" style={{ top: pos.top, right: pos.right }}>
+          {LANGS.map((l) => (
+            <button key={l.code} type="button" role="menuitemradio" aria-checked={l.code === lang} className="bn-langopt"
+              onClick={() => { setLang(l.code); close(true); }}>
+              <span className="bn-langopt-code">{l.label}</span>
+              <span className="bn-langopt-name" lang={l.code}>{l.native}</span>
+              <Icon name="check" size={16} className="bn-langopt-check" />
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
+// Langue, dans le menu mobile : commande segmentée au curseur glissant.
 function LangSeg() {
   const { lang, setLang, t } = useSite();
-  return <Seg value={lang} onChange={setLang} label={t('language')} options={LANGS.map((l) => ({ v: l.code, label: l.label, title: l.native }))} />;
+  const i = Math.max(0, LANGS.findIndex((l) => l.code === lang));
+  return (
+    <div className="bn-langseg" role="radiogroup" aria-label={t('language')} style={{ '--i': i, '--n': LANGS.length }}>
+      <span className="bn-langseg-thumb" aria-hidden="true" />
+      {LANGS.map((l) => (
+        <button key={l.code} type="button" role="radio" aria-checked={l.code === lang} className="bn-langseg-opt"
+          lang={l.code} onClick={() => setLang(l.code)}>{l.native}</button>
+      ))}
+    </div>
+  );
 }
 
 function ScrollLine() {
@@ -143,7 +229,7 @@ function HeaderActions({ bar, w, mobile, menuOpen, onMenu, extra }) {
   const ctx = useSite();
   const { t, page, theme, setTheme, themeLocked, paused, setPaused, reduced, openDialog, goSection } = ctx;
   const showPause = !mobile && w >= (bar ? 1400 : 1180);
-  const showLang = !mobile && (!bar || w >= 1240);
+  const showLang = !mobile && (!bar || w >= 1180);
   const ctaIcon = w < 1100;
   const cPage = contactPage(page, ctx.pageSections);
   return (
@@ -151,7 +237,7 @@ function HeaderActions({ bar, w, mobile, menuOpen, onMenu, extra }) {
       {extra}
       {showPause && <IconBtn icon={paused ? 'play' : 'pause'} label={t('motionPause')} pressed={paused} onClick={() => setPaused(!paused)} disabled={reduced} />}
       {!mobile && !themeLocked && <IconBtn icon={theme === 'day' ? 'moon' : 'sun'} label={theme === 'day' ? t('toNight') : t('toDay')} onClick={() => setTheme(theme === 'day' ? 'night' : 'day')} />}
-      {showLang && <LangSeg />}
+      {showLang && <LangMenu />}
       <IconBtn icon="search" label={t('searchHint')} onClick={() => openDialog({ type: 'palette' })} />
       {!mobile && (
         <a href={sectionPath(cPage, 'contact')} className={`bn-btn bn-btn--solid bn-btn--sm bn-hcta${ctaIcon ? ' is-icon' : ''}`}

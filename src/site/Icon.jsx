@@ -46,7 +46,7 @@ const ICONS = {
 };
 
 export const SECTION_ICONS = {
-  vision: 'horizon', now: 'wave', about: 'user', experience: 'briefcase', education: 'cap', contact: 'mail',
+  vision: 'horizon', about: 'user', experience: 'briefcase', education: 'cap', contact: 'mail',
   projects: 'code', ecriture: 'feather', music: 'note', photos: 'camera', current: 'star',
 };
 
