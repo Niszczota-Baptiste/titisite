@@ -4,16 +4,17 @@ import { Icon } from './Icon';
 import { useSite } from './SiteContext';
 import { ContactBtn, NextDoor, PageHead } from './sections/common';
 import { ContactSection } from './sections/Contact';
-import { CurrentSection, PhotosSection, Pillars } from './sections/Creations';
+import { PageCards } from './sections/Cards';
+import { CurrentSection, PhotosSection } from './sections/Creations';
 import { EcritureSection } from './sections/Ecriture';
 import { Hero, VisionSection } from './sections/Home';
 import { MusicSection } from './sections/Music';
-import { AboutSection, EducationSection, ExperienceSection } from './sections/Profil';
+import { AboutSection, CertificationsSection, EducationSection, ExperienceSection } from './sections/Profil';
 import { ProjectsSection } from './sections/Projects';
 
 const SECTIONS = {
   vision: VisionSection, contact: ContactSection,
-  about: AboutSection, experience: ExperienceSection, education: EducationSection,
+  about: AboutSection, experience: ExperienceSection, education: EducationSection, certifications: CertificationsSection,
   projects: ProjectsSection, ecriture: EcritureSection, music: MusicSection, photos: PhotosSection, current: CurrentSection,
 };
 
@@ -61,6 +62,7 @@ export function ProfilPage() {
   return (
     <div className="bn-wrap bn-page">
       <PageHead title={t('profil')} sub={t('profilSub')}><ContactBtn /></PageHead>
+      <PageCards page="profil" />
       {renderSections(ids)}
       <NextDoor to="creations" />
     </div>
@@ -74,7 +76,7 @@ export function CreationsPage() {
   return (
     <div className="bn-wrap bn-page">
       <PageHead title={t('creations')} sub={t('creationsSub')}><ContactBtn /></PageHead>
-      <Pillars />
+      <PageCards page="creations" />
       {renderSections(ids)}
       <NextDoor to="profil" />
     </div>

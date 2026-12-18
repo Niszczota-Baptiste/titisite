@@ -30,7 +30,8 @@ const AREAS = [
  * @param crumbs   nœud posé après un chevron (sélecteur de projet, nom de l'outil…)
  * @param links    raccourcis [{ to, label, icon, tone }] — passent dans le menu quand la place manque
  * @param actions  boutons propres à la page (notifications…)
- * @param tabs     onglets [{ key, label, to | href | onClick, current, badge, group, end }]
+ * @param tabs     onglets [{ key, label, to | href | onClick, current, badge, group, groupLabel, end }]
+ *                 (groupLabel : petit intitulé posé devant le premier onglet du groupe)
  * @param accentRgb teinte de l'atmosphère (or pour les quêtes, vert pour le lore…)
  * @param width    largeur maximale du contenu (`full` : pleine largeur, sans marges)
  * @param bare     sans navigation (écran de connexion, chargement)
@@ -223,6 +224,7 @@ function AppTabs({ tabs }) {
           return (
             <Fragment key={t.key || t.to || t.href}>
               {sep && <span className="bn-app-tabsep" aria-hidden="true" />}
+              {t.groupLabel && (i === 0 || t.group !== tabs[i - 1].group) && <span className="bn-app-tabgroup">{t.groupLabel}</span>}
               {el}
             </Fragment>
           );

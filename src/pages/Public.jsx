@@ -12,7 +12,7 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import { Dialogs, Footer, Header, PageIntro, useSearchShortcut } from '../site/Chrome';
 import { Atmosphere } from '../site/fx';
 import { CreationsPage, HomePage, NotFoundPage, ProfilPage } from '../site/pages';
-import { LEGACY_HASH, PAGES, pageOfSection, parseRoute, sectionPath, visibleSections } from '../site/routes';
+import { LEGACY_HASH, PAGES, pageCards as cardsOf, pageOfSection, parseRoute, sectionPath, visibleSections } from '../site/routes';
 import { SiteProvider, useSite } from '../site/SiteContext';
 import { ACCENT } from '../site/strings';
 
@@ -102,9 +102,18 @@ export default function Public() {
       .then((r) => { if (Array.isArray(r?.sections) && r.sections.length) setAdminSections(r.sections); })
       .catch(() => {});
   }, []);
+  // Une section sans contenu (aucun diplôme saisi, rien « en cours ») n'apparaît
+  // ni dans la page, ni dans la barre, ni en grande carte.
+  const noCerts = !(data.certifications || []).length;
+  const noCurrent = !(data.currently || []).length;
   const pageSections = useMemo(() => {
-    return visibleSections(adminSections);
-  }, [adminSections]);
+    const vis = visibleSections(adminSections);
+    const empty = new Set([noCerts && 'certifications', noCurrent && 'current'].filter(Boolean));
+    Object.keys(vis).forEach((p) => { vis[p] = vis[p].filter((id) => !empty.has(id)); });
+    return vis;
+  }, [adminSections, noCerts, noCurrent]);
+  // Grandes cartes en haut de Mon parcours / Ce que je crée (cochées dans l'admin)
+  const pageCards = useMemo(() => cardsOf(adminSections, pageSections), [adminSections, pageSections]);
 
   // ── État de navigation ───────────────────────────────────────────────────
   const [section, setSection] = useState(route.section);
@@ -207,9 +216,9 @@ export default function Public() {
   const searchData = useMemo(() => ({ projects: data.projects, tracks: data.tracks, worlds }), [data.projects, data.tracks, worlds]);
 
   const routing = useMemo(() => ({
-    page, section, setSection, go, goSection, pageSections, data, worlds, worldsLoading, searchData,
+    page, section, setSection, go, goSection, pageSections, pageCards, data, worlds, worldsLoading, searchData,
     focusProject, setFocusProject, focusTrack, setFocusTrack,
-  }), [page, section, go, goSection, pageSections, data, worlds, worldsLoading, searchData, focusProject, focusTrack]);
+  }), [page, section, go, goSection, pageSections, pageCards, data, worlds, worldsLoading, searchData, focusProject, focusTrack]);
 
   return (
     <SiteProvider routing={routing}>

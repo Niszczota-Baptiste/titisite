@@ -30,6 +30,7 @@ const ICONS = {
   note: <><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></>,
   star: <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" />,
   cap: <><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11v5c2 2 10 2 12 0v-5" /></>,
+  award: <><circle cx="12" cy="9" r="5.5" /><path d="m8.6 13.3-1.6 7.7 5-2.6 5 2.6-1.6-7.7" /><path d="m10 9 1.4 1.4L14.2 7.6" /></>,
   route: <><circle cx="6" cy="19" r="2.5" /><circle cx="18" cy="5" r="2.5" /><path d="M8.5 19H17a3.5 3.5 0 0 0 0-7H7a3.5 3.5 0 0 1 0-7h8.5" /></>,
   horizon: <><path d="M3 17h18" /><path d="M7 17a5 5 0 0 1 10 0" /><path d="M12 6v3M5.6 9.6l1.8 1.8M18.4 9.6l-1.8 1.8" /></>,
   book: <><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 21a2 2 0 0 1 2-2h13v2H6" /><path d="M9 7h6" /></>,
@@ -48,7 +49,7 @@ const ICONS = {
 };
 
 export const SECTION_ICONS = {
-  vision: 'horizon', about: 'user', experience: 'briefcase', education: 'cap', contact: 'mail',
+  vision: 'horizon', about: 'user', experience: 'briefcase', education: 'cap', certifications: 'award', contact: 'mail',
   projects: 'code', ecriture: 'feather', music: 'note', photos: 'camera', current: 'star',
 };
 

@@ -130,7 +130,7 @@ Single-process Node app:
   qui rend un avis et n'écrit rien d'autre. Profil saisi par formulaire
   (`ProfileForm.jsx`) ; `levels.js` miroir de `server/vie/languages.js`, parité testée.
 - Public-site collections (`projects`, `tracks`, `education`, `experience`,
-  `currently`) use a **JSON-blob table per name** (`server/db.js#listAll/insert/update/remove/reorder`).
+  `currently`, `certifications`) use a **JSON-blob table per name** (`server/db.js#listAll/insert/update/remove/reorder`).
   CRUD UI uses `ItemList` (`src/components/admin/ItemList.jsx`) — pass
   `renderForm` and `renderPreview`.
 - Workspace data (`features`, `meetings`, `documents`, `builds`) is **scoped
@@ -291,8 +291,14 @@ Single-process Node app:
   education) and `/creations` (Développement → Écriture → Musique, then photos
   and « en cours »); every section has its own URL (`/creations/music`,
   `/contact`…), page list in `src/site/routes.js` (old `/#music`, `/profil`,
-  `/?vue=ecriture` redirect). Admin « Sections du site » still hides sections and
-  orders them inside their page; Développement/Écriture/Musique stay first.
+  `/?vue=ecriture` redirect). Admin « Sections du site » (grouped by page) hides
+  sections and orders them inside their page; Développement/Écriture/Musique stay
+  first. Each entry of the stored list is `{ id, visible, card }`
+  (`server/settings/sections.js`, mirror `routes.js#CARD_DEFAULTS`): `card` puts
+  the section's **big card** in the row at the top of « Mon parcours » /
+  « Ce que je crée » (`sections/Cards.jsx`, `routes.js#pageCards`, shown from 2
+  cards). A section with no content (no `certifications`, nothing `currently`)
+  is dropped from the page, the bar and the cards (`Public.jsx`).
   `SiteProvider` (`SiteContext.jsx`) adds `html.bn-site` while mounted: all site
   CSS (`site.css`, classes `bn-*`) is scoped under it, so admin/workspaces keep
   their own theme. Sub-pages (writing space, `/photos`, `/projects/:id`) wrap

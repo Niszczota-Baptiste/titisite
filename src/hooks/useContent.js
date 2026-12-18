@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { certifications as defaultCertifications } from '../data/certifications';
 import { currently as defaultCurrently } from '../data/currently';
 import { education as defaultEducation } from '../data/education';
 import { experience as defaultExperience } from '../data/experience';
@@ -14,6 +15,7 @@ const FALLBACKS = {
   education: defaultEducation,
   experience: defaultExperience,
   currently: defaultCurrently,
+  certifications: defaultCertifications,
 };
 
 export function useContent() {

@@ -649,15 +649,19 @@ html.bn-site { --bn-bar-h: 58px; }
 @media (max-width: 640px) { html.bn-site { --bn-bar-h: 54px; } }
 
 /* ── Créations : les trois piliers (développement · écriture · musique) ── */
-.bn-pillars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: -16px; }
+/* Grandes cartes en haut de Mon parcours / Ce que je crée : autant de colonnes
+   que de cartes jusqu'à 4 (--cols posé par Cards.jsx) ; 5 cartes = 3 + 2. */
+.bn-pillars { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 12px; margin-top: -16px; }
+.bn-pillars.is-5 > .bn-pillar { grid-column: span 2; }
+.bn-pillars.is-5 > .bn-pillar:nth-child(n+4) { grid-column: span 3; }
 .bn-pillar {
   position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 10px; min-width: 0;
   padding: 20px 22px 18px; border-radius: 18px; color: #fff; border: 1px solid rgba(255, 255, 255, .1);
   box-shadow: 0 24px 50px -30px rgba(8, 4, 24, .9); transition: border-color .3s, box-shadow .3s, transform .3s cubic-bezier(.22, 1, .36, 1);
 }
-.bn-pillar--projects { background: var(--g1); }
-.bn-pillar--ecriture { background: var(--g3); }
-.bn-pillar--music { background: var(--g2); }
+.bn-pillar:nth-child(3n+1) { background: var(--g1); }
+.bn-pillar:nth-child(3n+2) { background: var(--g3); }
+.bn-pillar:nth-child(3n) { background: var(--g2); }
 .bn-pillar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(90% 120% at 100% 0%, rgba(var(--accent-rgb), .22), transparent 60%); opacity: .7; transition: opacity .3s; }
 .bn-pillar:hover, .bn-pillar:focus-visible { border-color: rgba(var(--accent-rgb), .55); box-shadow: 0 30px 60px -30px rgba(var(--accent-rgb), .55); transform: translateY(-2px); }
 .bn-pillar:hover::before { opacity: 1; }
@@ -666,6 +670,30 @@ html.bn-site { --bn-bar-h: 58px; }
 .bn-pillar-title { font: 700 24px/1.1 var(--font-display); letter-spacing: -.01em; }
 .bn-pillar-text { font-size: 13.5px; line-height: 1.5; color: rgba(255, 255, 255, .76); }
 .bn-pillar-go { margin-top: auto; align-self: flex-end; color: var(--accent); display: inline-flex; }
+@media (min-width: 901px) { .bn-pillars.is-dense .bn-pillar-title { font-size: 22px; } }
+
+/* Diplômes & certifications : une carte par titre */
+.bn-certs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.bn-cert {
+  position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 20px 22px 18px;
+  border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-card); overflow: hidden;
+  transition: border-color .3s, transform .3s cubic-bezier(.22, 1, .36, 1);
+}
+.bn-cert::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, var(--accent), rgba(var(--accent-rgb), .15), transparent); opacity: .7; }
+.bn-cert:hover { border-color: rgba(var(--accent-rgb), .4); transform: translateY(-2px); }
+.bn-cert-top { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.bn-cert-ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; color: var(--accent-ink); background: rgba(var(--accent-rgb), .1); border: 1px solid rgba(var(--accent-rgb), .26); overflow: hidden; }
+.bn-cert-ic.has-img { background: #fff; padding: 5px; }
+.bn-cert-ic img { width: 100%; height: 100%; object-fit: contain; }
+.bn-cert-kind { font: 400 11px/1.2 var(--font-mono); color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+.bn-cert-score { margin-left: auto; font: 700 11.5px/1 var(--font-ui); padding: 6px 10px; border-radius: 20px; white-space: nowrap; background: rgba(var(--accent-rgb), .14); color: var(--accent-ink); border: 1px solid rgba(var(--accent-rgb), .3); max-width: 50%; overflow: hidden; text-overflow: ellipsis; }
+.bn-cert-t { font: 700 18px/1.3 var(--font-display); overflow-wrap: anywhere; }
+.bn-cert-org { font-size: 13.5px; line-height: 1.45; color: var(--text-2); }
+.bn-cert-d { font-size: 13.5px; line-height: 1.6; color: var(--text-3); }
+.bn-cert-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 10px; }
+.bn-cert-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 400 11.5px/1.4 var(--font-mono); color: var(--text-3); min-width: 0; }
+.bn-cert-meta > span { overflow-wrap: anywhere; }
+.bn-cert-link { flex-shrink: 0; }
 
 /* ── Écriture : la bibliothèque, au même gabarit que le lecteur de musique ── */
 /* Écriture : « Ma vision », la citation puis son explication dépliable */
@@ -762,14 +790,17 @@ html.bn-site[lang="ko"] .bn-wv-outro { font-style: normal; }
 .bn-lib-stats > span { display: flex; flex-direction: column; gap: 4px; border-left: 1px solid var(--line-2); padding-left: 12px; }
 .bn-lib-stats small { font: 400 11px/1.2 var(--font-mono); color: var(--text-3); }
 .bn-lib-stats b { font: 600 15px/1.2 var(--font-ui); }
-.bn-lib-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 20px; }
+.bn-lib-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 20px; min-width: 0; }
+.bn-lib-actions .bn-btn { max-width: 100%; min-width: 0; }
+.bn-lib-actions .bn-btn svg { flex-shrink: 0; }
+.bn-lib-go { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bn-lib-cover {
   position: relative; overflow: hidden; border-radius: 16px; min-height: 190px; border: 1px solid rgba(var(--wc), .3);
   background: radial-gradient(120% 90% at 80% 0%, rgba(var(--wc), .38), transparent 60%), linear-gradient(160deg, #150d2c, #0a0619);
 }
 .bn-lib-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .bn-lib-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(6, 4, 16, .55)); pointer-events: none; }
-.bn-lib-mark { position: absolute; inset: 0; display: grid; place-items: center; font: 800 clamp(46px, 5vw, 68px)/1 'Noto Sans KR', var(--font-display); letter-spacing: .12em; color: rgba(var(--wc), .32); user-select: none; }
+.bn-lib-mark { position: absolute; inset: 0; display: grid; place-items: center; padding: 18px 18px 48px; text-align: center; word-break: keep-all; font: 800 clamp(38px, 4.2vw, 58px)/1.15 'Noto Sans KR', var(--font-display); letter-spacing: .08em; color: rgba(var(--wc), .32); user-select: none; overflow: hidden; }
 .bn-lib-lines { position: absolute; left: 18px; right: 18px; bottom: 16px; z-index: 1; display: flex; flex-direction: column; gap: 6px; }
 .bn-lib-lines i { display: block; height: 2px; border-radius: 2px; background: rgba(var(--wc), .55); }
 .bn-books { display: block; }
@@ -876,11 +907,24 @@ html.bn-site[data-theme="day"] .bn-badge--done { color: #2f7a4a; }
   .bn-track-row .bn-track-lore { position: static; transform: none; margin-right: 18px; }
 }
 @media (max-width: 900px) {
-  .bn-pillars { grid-template-columns: minmax(0, 1fr); margin-top: -12px; }
+  .bn-pillars { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: -12px; }
+  .bn-pillars.is-5 > .bn-pillar, .bn-pillars.is-5 > .bn-pillar:nth-child(n+4) { grid-column: auto; }
+  .bn-pillars > .bn-pillar:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .bn-pillar { gap: 6px; padding: 16px 18px 14px; }
-  .bn-pillar-title { font-size: 22px; }
+  .bn-pillars .bn-pillar-title { font-size: 21px; }
   .bn-lib-top { grid-template-columns: minmax(0, 1fr); }
   .bn-lib-cover { order: -1; min-height: 150px; }
+}
+@media (max-width: 560px) {
+  /* Une carte par ligne, en bandeau compact : icône, titre, compteur */
+  .bn-pillars { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .bn-pillar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 12px 14px; border-radius: 14px; }
+  .bn-pillar-top { display: contents; }
+  .bn-pillar-top .bn-door-ic { grid-row: 1 / span 2; width: 34px; height: 34px; }
+  .bn-pillars .bn-pillar-title { grid-column: 2; grid-row: 1; font-size: 18px; }
+  .bn-pillar-count { grid-column: 2; grid-row: 2; }
+  .bn-pillar-text { display: none; }
+  .bn-pillar-go { grid-column: 3; grid-row: 1 / span 2; margin: 0; align-self: center; }
 }
 @media (max-width: 640px) {
   .bn-lib-tabs { padding: 16px 18px 0; }

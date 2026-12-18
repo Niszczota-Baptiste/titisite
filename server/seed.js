@@ -23,6 +23,7 @@ const SOURCES = {
   education:  { file: 'education.js',  key: 'education' },
   experience: { file: 'experience.js', key: 'experience' },
   currently:  { file: 'currently.js',  key: 'currently' },
+  certifications: { file: 'certifications.js', key: 'certifications' },
 };
 
 async function loadSource(file, key) {

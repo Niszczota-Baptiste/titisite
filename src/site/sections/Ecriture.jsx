@@ -121,8 +121,8 @@ export function EcritureSection() {
                 </div>
                 <div className="bn-lib-actions">
                   {go && (
-                    <SiteLink to={`${worldPath}/${go.slug}`} className="bn-btn bn-btn--accent bn-btn--sm">
-                      <Icon name="book" size={15} />{t(resume ? 'resumeReading' : 'startReading')} · {go.title}
+                    <SiteLink to={`${worldPath}/${go.slug}`} className="bn-btn bn-btn--accent bn-btn--sm" title={go.title}>
+                      <Icon name="book" size={15} /><span className="bn-lib-go">{t(resume ? 'resumeReading' : 'startReading')} · {go.title}</span>
                     </SiteLink>
                   )}
                   <SiteLink to={worldPath} className={`bn-btn bn-btn--${go ? 'ghost' : 'accent'} bn-btn--sm`}>{t('enterWorld')}<Icon name="arrow" size={15} /></SiteLink>

@@ -82,6 +82,7 @@ html.bn-app .bn-app-hline { display: inline-block; width: 22px; height: 2px; fle
 .bn-app-tabs .bn-tab--out { color: var(--text-3); }
 .bn-app-tabs .bn-tab--out svg { opacity: .65; }
 .bn-app-tabsep { width: 1px; height: 20px; margin: 0 8px; background: var(--line-2); flex-shrink: 0; }
+.bn-app-tabgroup { flex-shrink: 0; align-self: center; margin-right: 2px; font: 500 10px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
 .bn-app-badge {
   display: inline-block; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; text-align: center;
   background: var(--accent-fill); color: var(--on-fill); font: 700 10px/17px var(--font-ui);

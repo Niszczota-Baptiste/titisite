@@ -3,6 +3,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { AppFrame } from '../../site/AppFrame';
 import { ACC_RGB } from './ui';
 import { AnalyticsEditor } from './editors/AnalyticsEditor';
+import { CertificationsEditor } from './editors/CertificationsEditor';
 import { CockpitEditor } from './editors/CockpitEditor';
 import { CurrentlyEditor } from './editors/CurrentlyEditor';
 import { EducationEditor } from './editors/EducationEditor';
@@ -18,18 +19,23 @@ import { WritingEditor } from './editors/writing/WritingEditor';
 import { UsersEditor } from './editors/UsersEditor';
 import { WorkspacesEditor } from './editors/WorkspacesEditor';
 
-// Onglets groupés : le site public (dans l'ordre des pages : Développement →
-// Écriture → Musique…), le suivi, puis l'équipe et les outils. Chaque onglet a
-// son adresse (/admin/<clé>) : un rechargement ou un lien garde l'onglet.
+// Onglets groupés : les réglages du site, puis le contenu dans l'ordre des deux
+// pages publiques (« Mon parcours » : Expérience → Formation → Diplômes ;
+// « Ce que je crée » : Développement → Écriture → Musique → Photos → En cours),
+// le suivi, puis l'équipe et les outils. `groupLabel` titre le groupe dans la
+// rangée d'onglets. Chaque onglet a son adresse (/admin/<clé>).
+const PARCOURS = { group: 'parcours', groupLabel: 'Mon parcours' };
+const CREATIONS = { group: 'creations', groupLabel: 'Ce que je crée' };
 const ADMIN_TABS = [
   { key: 'public',     label: 'Sections du site',       group: 'site',  Editor: PublicSectionsEditor },
-  { key: 'projects',   label: 'Développement',          group: 'site',  Editor: ProjectsEditor },
-  { key: 'writing',    label: 'Écriture',               group: 'site',  Editor: WritingEditor },
-  { key: 'tracks',     label: 'Musique',                group: 'site',  Editor: TracksEditor },
-  { key: 'photos',     label: 'Photographies',          group: 'site',  Editor: PhotosEditor },
-  { key: 'experience', label: 'Expérience',             group: 'site',  Editor: ExperienceEditor },
-  { key: 'education',  label: 'Formation',              group: 'site',  Editor: EducationEditor },
-  { key: 'currently',  label: 'En cours',               group: 'site',  Editor: CurrentlyEditor },
+  { key: 'experience', label: 'Expérience',             ...PARCOURS,  Editor: ExperienceEditor },
+  { key: 'education',  label: 'Formation',              ...PARCOURS,  Editor: EducationEditor },
+  { key: 'certifications', label: 'Diplômes & certifs', ...PARCOURS,  Editor: CertificationsEditor },
+  { key: 'projects',   label: 'Développement',          ...CREATIONS, Editor: ProjectsEditor },
+  { key: 'writing',    label: 'Écriture',               ...CREATIONS, Editor: WritingEditor },
+  { key: 'tracks',     label: 'Musique',                ...CREATIONS, Editor: TracksEditor },
+  { key: 'photos',     label: 'Photographies',          ...CREATIONS, Editor: PhotosEditor },
+  { key: 'currently',  label: 'En cours',               ...CREATIONS, Editor: CurrentlyEditor },
   { key: 'analytics',  label: 'Fréquentation',          group: 'suivi', Editor: AnalyticsEditor },
   { key: 'messages',   label: 'Messages',               group: 'suivi', Editor: MessagesEditor },
   { key: 'workspaces', label: 'Projets d\'équipe',      group: 'outils', Editor: WorkspacesEditor },
@@ -62,7 +68,7 @@ export function Dashboard() {
   if (user?.canViewLore) links.push({ to: '/lore?tab=carte', label: 'Lore — carte', icon: 'location', tone: '123,227,168' });
 
   const tabs = TABS.map((t) => ({
-    key: t.key, label: t.label, group: t.group,
+    key: t.key, label: t.label, group: t.group, groupLabel: t.groupLabel,
     to: t.key === DEFAULT_TAB ? '/admin' : `/admin/${t.key}`,
     current: t.key === key,
   }));

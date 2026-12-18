@@ -1,20 +1,29 @@
 // Les trois pages du site public et leurs sections (adresse = /page/section).
 // Les sections réellement affichées sont filtrées par les réglages admin
-// (« Sections du site ») : voir visibleSections().
+// (« Sections du site ») : voir visibleSections(). Les « grandes cartes » en haut
+// de Mon parcours et de Ce que je crée suivent ces sections : voir pageCards().
 
 export const PAGES = {
   home: { path: '/', slug: '', alias: [], sections: ['vision', 'contact'] },
-  profil: { path: '/parcours', slug: 'parcours', alias: ['profil'], sections: ['about', 'experience', 'education', 'contact'] },
+  profil: { path: '/parcours', slug: 'parcours', alias: ['profil'], sections: ['about', 'experience', 'education', 'certifications', 'contact'] },
   creations: { path: '/creations', slug: 'creations', alias: [], sections: ['projects', 'ecriture', 'music', 'photos', 'current'] },
 };
 export const PAGE_ICONS = { home: 'home', profil: 'route', creations: 'sparkle' };
 
 // Sections pilotées par l'admin (la vision, elle, est toujours là)
-const ADMIN_IDS = new Set(['projects', 'ecriture', 'photos', 'music', 'about', 'education', 'experience', 'current', 'contact']);
+export const ADMIN_IDS = new Set(['projects', 'ecriture', 'photos', 'music', 'about', 'education', 'certifications', 'experience', 'current', 'contact']);
+
+// Pages qui ont une rangée de grandes cartes, et carte affichée par défaut
+// (miroir de server/settings/sections.js, utilisé tant que l'admin n'a rien enregistré).
+export const CARD_PAGES = ['profil', 'creations'];
+export const CARD_DEFAULTS = {
+  projects: true, ecriture: true, music: true, photos: true, current: false,
+  about: true, experience: true, education: true, certifications: true,
+};
 
 // Sections tenues en tête de leur page, dans cet ordre, quel que soit l'ordre admin :
 // « Ce que je crée » commence par Développement, puis Écriture, puis Musique.
-const FIXED_HEAD = { creations: ['projects', 'ecriture', 'music'] };
+export const FIXED_HEAD = { creations: ['projects', 'ecriture', 'music'] };
 
 // Ordre et visibilité des sections de chaque page d'après la liste admin
 // [{ id, visible }]. L'ordre admin s'applique à l'intérieur de chaque page
@@ -32,6 +41,22 @@ export function visibleSections(adminList) {
     const sorted = ids.filter(isMovable).sort((a, b) => pos.get(a) - pos.get(b));
     let k = 0;
     out[p] = ids.map((id) => (isMovable(id) ? sorted[k++] : id));
+  });
+  return out;
+}
+
+// Grandes cartes de chaque page : les sections visibles de la page (dans leur
+// ordre) dont la carte est cochée dans l'admin.
+export function pageCards(adminList, pageSections) {
+  const list = Array.isArray(adminList) ? adminList : [];
+  const flag = new Map(list.map((s) => [s.id, s.card]));
+  const out = {};
+  CARD_PAGES.forEach((p) => {
+    out[p] = (pageSections?.[p] || []).filter((id) => {
+      if (!(id in CARD_DEFAULTS)) return false;
+      const f = flag.get(id);
+      return typeof f === 'boolean' ? f : CARD_DEFAULTS[id];
+    });
   });
   return out;
 }
@@ -70,5 +95,5 @@ export function contactPage(page, pageSections) {
 export const LEGACY_HASH = {
   hero: '/', projects: '/creations/projects', ecriture: '/creations/ecriture', music: '/creations/music',
   photos: '/creations/photos', current: '/creations/current', about: '/parcours/about',
-  experience: '/parcours/experience', education: '/parcours/education', contact: '/contact',
+  experience: '/parcours/experience', education: '/parcours/education', certifications: '/parcours/certifications', contact: '/contact',
 };
