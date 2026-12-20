@@ -2,6 +2,7 @@
 // une porte par section, cochée dans l'admin (Sections du site → Grande carte).
 // Elles suivent l'ordre et la visibilité des sections de la page.
 import { Icon, SECTION_ICONS } from '../Icon';
+import { sectionTitle } from '../labels';
 import { sectionPath } from '../routes';
 import { useSite } from '../SiteContext';
 import { SPOKEN } from '../strings';
@@ -67,7 +68,7 @@ export function PageCards({ page }) {
             <span className="bn-door-ic"><Icon name={SECTION_ICONS[id]} size={19} /></span>
             <span className="bn-pillar-count">{cardCount(id, ctx)}</span>
           </span>
-          <span className="bn-pillar-title">{t(id)}</span>
+          <span className="bn-pillar-title">{sectionTitle(t, id, ctx.data)}</span>
           <span className="bn-pillar-text">{t(CARD_TEXT[id])}</span>
           <span className="bn-pillar-go" aria-hidden="true"><Icon name="arrow" size={18} /></span>
         </a>

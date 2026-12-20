@@ -93,6 +93,11 @@ html.bn-site ::-webkit-scrollbar-thumb { background: rgba(var(--accent-rgb), .28
 .bn-grain { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(ellipse 120% 90% at 50% 40%, transparent 55%, var(--vignette) 100%); }
 .bn-grain::before { content: ""; position: absolute; inset: 0; background-image: var(--grain); background-size: 220px 220px; opacity: var(--grain-op); }
 .bn-shell { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; }
+/* Rien ne dépasse en largeur (carrousel photo, titre de livre très long…) :
+   sur iPhone, un seul élément trop large fait dézoomer toute la page et le fond
+   fixe ne couvre plus l'écran (bande sombre à droite et en bas). `clip` ne crée
+   pas de zone de défilement : les barres collantes continuent de coller. */
+.bn-shell { overflow-x: clip; }
 .bn-main { display: block; flex: 1; padding-top: 92px; outline: none; }
 .bn-main--home { padding-top: 0; }
 .bn-main--sub { padding-top: 58px; }
@@ -889,6 +894,8 @@ html.bn-site[data-theme="day"] .bn-badge--done { color: #2f7a4a; }
 .bn-wsubs a:hover .bn-wsubs-go { color: var(--accent-ink); transform: translateX(2px); }
 .bn-wjump { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 26px; }
 .bn-wjump .bn-fpill { display: inline-flex; align-items: center; }
+.bn-wjump .bn-btn { max-width: 100%; min-width: 0; }
+.bn-wjump .bn-btn svg { flex-shrink: 0; }
 .bn-wjump-sep { width: 1px; height: 22px; background: var(--line-2); margin: 0 4px; }
 
 /* ── Sous-pages (écriture, photos, détail d'un projet) : barre pleine largeur ── */

@@ -73,13 +73,13 @@ export function ProjectPage() {
           {project.description && <p style={{ fontFamily: "'Inter',sans-serif", fontSize: 14, color: 'rgba(160,150,185,0.7)', lineHeight: 1.8, maxWidth: 620, marginTop: 12, fontStyle: 'italic' }}>{project.description}</p>}
           <nav className="bn-wjump" aria-label="Dans cet univers">
             {go && (
-              <a href={`/projets/ecriture/${slug}/${go.slug}`} onClick={goLink(`/projets/ecriture/${slug}/${go.slug}`)} className="bn-btn bn-btn--accent bn-btn--sm">
-                <Icon name="book" size={15} />{resume ? 'Reprendre' : 'Commencer la lecture'} · {go.title}
+              <a href={`/projets/ecriture/${slug}/${go.slug}`} onClick={goLink(`/projets/ecriture/${slug}/${go.slug}`)} className="bn-btn bn-btn--accent bn-btn--sm" title={go.title}>
+                <Icon name="book" size={15} /><span className="bn-lib-go">{resume ? 'Reprendre' : 'Commencer la lecture'} · {go.title}</span>
               </a>
             )}
             {resume && start && start.slug !== resume.slug && (
-              <a href={`/projets/ecriture/${slug}/${start.slug}`} onClick={goLink(`/projets/ecriture/${slug}/${start.slug}`)} className="bn-btn bn-btn--ghost bn-btn--sm">
-                Depuis le début · {start.title}
+              <a href={`/projets/ecriture/${slug}/${start.slug}`} onClick={goLink(`/projets/ecriture/${slug}/${start.slug}`)} className="bn-btn bn-btn--ghost bn-btn--sm" title={start.title}>
+                <span className="bn-lib-go">Depuis le début · {start.title}</span>
               </a>
             )}
             {go && <span className="bn-wjump-sep" aria-hidden="true" />}

@@ -10,15 +10,17 @@ import { createPortal } from 'react-dom';
 import { flattenBooks } from '../components/writing/tree';
 import { decomposeHangul, scrambleLike } from './fx';
 import { Icon, SECTION_ICONS } from './Icon';
+import { sectionTitle } from './labels';
 import { PAGES, PAGE_ICONS, contactPage, sectionLabelKey, sectionPath } from './routes';
 import { useSite, useWidth } from './SiteContext';
 import { LANGS, PAGE_WORDS, UI } from './strings';
 
 function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 
+// Nom d'une section, accordé au nombre d'éléments (« Expériences », « Formation »…)
 export function useSectionLabel() {
-  const { t } = useSite();
-  return (id) => t(sectionLabelKey(id));
+  const { t, data } = useSite();
+  return (id) => sectionTitle(t, sectionLabelKey(id), data);
 }
 
 function sectionsOf(ctx, p) {
@@ -214,13 +216,14 @@ function PageNav({ compact }) {
 function SectionTabs() {
   const ctx = useSite();
   const { t, page, section, goSection } = ctx;
+  const label = useSectionLabel();
   const ids = sectionsOf(ctx, page);
   if (!ids.length || page === 'home') return null;
   return (
     <nav className="bn-tabs" aria-label={t('sections')}>
       {ids.map((id) => (
         <a key={id} href={sectionPath(page, id)} className="bn-tab" aria-current={section === id ? 'location' : undefined}
-          onClick={(e) => { e.preventDefault(); goSection(id, page); }}>{t(sectionLabelKey(id))}</a>
+          onClick={(e) => { e.preventDefault(); goSection(id, page); }}>{label(id)}</a>
       ))}
     </nav>
   );
@@ -487,7 +490,7 @@ function buildResults(q, ctx) {
     const secs = [];
     Object.keys(PAGES).forEach((pg) => sectionsOf(ctx, pg).forEach((id) => { if (has(all(sectionLabelKey(id)))) secs.push({ pg, id }); }));
     if (secs.length) {
-      groups.push({ key: 'sections', label: t('sections'), items: secs.map((x) => ({ key: `s${x.pg}${x.id}`, title: t(sectionLabelKey(x.id)), meta: t(x.pg), icon: SECTION_ICONS[x.id], run: () => goSection(x.id, x.pg) })) });
+      groups.push({ key: 'sections', label: t('sections'), items: secs.map((x) => ({ key: `s${x.pg}${x.id}`, title: sectionTitle(t, sectionLabelKey(x.id), ctx.data), meta: t(x.pg), icon: SECTION_ICONS[x.id], run: () => goSection(x.id, x.pg) })) });
     }
   }
   const projects = searchData.projects || [];

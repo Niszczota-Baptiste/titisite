@@ -64,6 +64,8 @@ export function Dashboard() {
   // Atelier d'auteur : espace d'écriture privé, réservé au compte
   // propriétaire (le serveur refuse tout autre compte, admin compris).
   if (user?.canAuthor) links.push({ to: '/auteur', label: 'Atelier d\'auteur', icon: 'feather', tone: ACC_RGB });
+  // Mes V.I.E. : candidatures privées, même règle (compte propriétaire seulement).
+  if (user?.canVie) links.push({ to: '/vie', label: 'Mes V.I.E.', icon: 'briefcase', tone: '232,184,106' });
   // Accès direct à la carte de la salle d'enquête, sans passer par un projet.
   if (user?.canViewLore) links.push({ to: '/lore?tab=carte', label: 'Lore — carte', icon: 'location', tone: '123,227,168' });
 

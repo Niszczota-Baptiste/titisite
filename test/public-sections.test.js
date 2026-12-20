@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { DEFAULT_PUBLIC_SECTIONS, normalizeSections } from '../server/settings/sections.js';
+import { sectionTitle } from '../src/site/labels.js';
 import { pageCards, visibleSections } from '../src/site/routes.js';
+import { UI } from '../src/site/strings.js';
 import { bootServer, fetcher } from './harness.js';
 
 let server;
@@ -72,6 +74,37 @@ describe('Sections du site — grandes cartes côté site', () => {
     const cards = pageCards(null, vis);
     assert.deepEqual(cards.profil, ['about', 'experience', 'education', 'certifications']);
     assert.deepEqual(cards.creations, ['projects', 'ecriture', 'music', 'photos']);
+  });
+});
+
+describe('Sections du site — titres accordés au nombre', () => {
+  const t = (k) => UI.fr[k] ?? k;
+  const many = (n, extra = {}) => Array.from({ length: n }, (_, i) => ({ id: i, ...extra }));
+
+  it('un titre au pluriel dès qu’il y a plusieurs éléments', () => {
+    assert.equal(sectionTitle(t, 'experience', { experience: many(1) }), 'Expérience');
+    assert.equal(sectionTitle(t, 'experience', { experience: many(3) }), 'Expériences');
+    assert.equal(sectionTitle(t, 'education', { education: many(1) }), 'Formation');
+    assert.equal(sectionTitle(t, 'education', { education: many(2) }), 'Formations');
+    assert.equal(sectionTitle(t, 'photos', { photos: many(1) }), 'Photographie');
+    assert.equal(sectionTitle(t, 'photos', { photos: many(8) }), 'Photographies');
+    // Sans contenu chargé : le nom habituel, jamais d'erreur
+    assert.equal(sectionTitle(t, 'experience', undefined), 'Expérience');
+    assert.equal(sectionTitle(t, 'music', {}), 'Musique');
+  });
+
+  it('diplômes et certifications comptés séparément', () => {
+    const certs = (d, c) => ({ certifications: [...many(d, { kind: 'diplome' }), ...many(c, { kind: 'certification' })] });
+    assert.equal(sectionTitle(t, 'certifications', certs(1, 0)), 'Diplôme');
+    assert.equal(sectionTitle(t, 'certifications', certs(2, 0)), 'Diplômes');
+    assert.equal(sectionTitle(t, 'certifications', certs(0, 1)), 'Certification');
+    assert.equal(sectionTitle(t, 'certifications', certs(1, 2)), 'Diplôme & certifications');
+    assert.equal(sectionTitle(t, 'certifications', certs(0, 0)), 'Diplômes & certifications');
+  });
+
+  it('chaque langue a les titres accordés', () => {
+    const keys = ['experienceMany', 'educationMany', 'photosOne', 'certTDipl1', 'certTDiplN', 'certTCert1', 'certTCertN', 'certTJoin'];
+    for (const lang of Object.keys(UI)) for (const k of keys) assert.ok(UI[lang][k], `${lang}.${k}`);
   });
 });
 

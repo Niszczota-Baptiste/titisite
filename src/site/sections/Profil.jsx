@@ -1,6 +1,7 @@
 // « Mon parcours » : à propos, expérience, formation, diplômes & certifications.
 import { useState } from 'react';
 import { Icon } from '../Icon';
+import { sectionTitle } from '../labels';
 import { useSite } from '../SiteContext';
 import { SPOKEN } from '../strings';
 import { useVisionQuote } from '../useVision';
@@ -59,7 +60,7 @@ export function ExperienceSection() {
   const list = data.experience || [];
   return (
     <section id="experience" className="bn-sec" aria-labelledby="h-exp">
-      <SectionHead id="h-exp" title={t('experience')} />
+      <SectionHead id="h-exp" title={sectionTitle(t, 'experience', data)} />
       <div className="bn-exps">
         {list.map((e, i) => (
           <article key={`${e.company}-${i}`} className={`bn-exp${e.current ? ' is-current' : ''}`}>
@@ -87,7 +88,7 @@ export function EducationSection() {
   const { t, tx, data } = useSite();
   return (
     <section id="education" className="bn-sec" aria-labelledby="h-edu">
-      <SectionHead id="h-edu" title={t('education')} />
+      <SectionHead id="h-edu" title={sectionTitle(t, 'education', data)} />
       <ol className="bn-timeline">
         {(data.education || []).map((e, i) => (
           <li key={`${e.school}-${i}`}>
@@ -118,7 +119,7 @@ export function CertificationsSection() {
   if (!list.length) return null;
   return (
     <section id="certifications" className="bn-sec" aria-labelledby="h-certs">
-      <SectionHead id="h-certs" title={t('certifications')} sub={t('certificationsSub')} />
+      <SectionHead id="h-certs" title={sectionTitle(t, 'certifications', data)} sub={t('certificationsSub')} />
       <ul className="bn-certs">
         {list.map((c, i) => {
           const kind = CERT_KIND[c.kind] || CERT_KIND.certification;

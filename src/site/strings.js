@@ -51,6 +51,9 @@ export const UI = {
     inProgress: 'En cours',
     // Diplômes & certifications
     certifications: 'Diplômes & certifications', certificationsSub: 'Ce qui est validé et attesté',
+    // Titres accordés au nombre d'éléments (src/site/labels.js)
+    experienceMany: 'Expériences', educationMany: 'Formations', photosOne: 'Photographie',
+    certTDipl1: 'Diplôme', certTDiplN: 'Diplômes', certTCert1: 'Certification', certTCertN: 'Certifications', certTJoin: ' & ',
     certDiplome: 'Diplôme', certCert: 'Certification', certLang: 'Langue', certVerify: 'Vérifier',
     certId: 'N°', certUntil: 'Valable jusqu’à {d}', certObtained: 'Obtenu en {d}',
     nDiploma: '{n} diplôme', nDiplomas: '{n} diplômes', nCert: '{n} certif.', nCerts: '{n} certifs',
@@ -104,6 +107,8 @@ export const UI = {
     readVision: 'Read my vision', factLangs: 'Languages', factPlace: 'Based in', present: 'Present', currentPos: 'Current position',
     inProgress: 'In progress',
     certifications: 'Degrees & certifications', certificationsSub: 'What has been validated and certified',
+    experienceMany: 'Experience', educationMany: 'Education', photosOne: 'Photography',
+    certTDipl1: 'Degree', certTDiplN: 'Degrees', certTCert1: 'Certification', certTCertN: 'Certifications', certTJoin: ' & ',
     certDiplome: 'Degree', certCert: 'Certification', certLang: 'Language', certVerify: 'Verify',
     certId: 'No.', certUntil: 'Valid until {d}', certObtained: 'Obtained in {d}',
     nDiploma: '{n} degree', nDiplomas: '{n} degrees', nCert: '{n} cert', nCerts: '{n} certs',
@@ -153,6 +158,8 @@ export const UI = {
     readVision: '비전 읽기', factLangs: '언어', factPlace: '거주지', present: '현재', currentPos: '현재 직책',
     inProgress: '진행 중',
     certifications: '학위 및 자격증', certificationsSub: '인정받고 증명된 것들',
+    experienceMany: '경력', educationMany: '학력', photosOne: '사진',
+    certTDipl1: '학위', certTDiplN: '학위', certTCert1: '자격증', certTCertN: '자격증', certTJoin: ' 및 ',
     certDiplome: '학위', certCert: '자격증', certLang: '어학', certVerify: '확인하기',
     certId: '번호', certUntil: '{d}까지 유효', certObtained: '{d} 취득',
     nDiploma: '학위 {n}', nDiplomas: '학위 {n}', nCert: '자격증 {n}', nCerts: '자격증 {n}',

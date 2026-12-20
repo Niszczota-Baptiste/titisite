@@ -6,6 +6,7 @@ import { PhotoGrid } from '../../components/photos/PhotoGrid';
 import { PhotoLightbox } from '../../components/photos/shared';
 import { i18n } from '../../data/i18n';
 import { Icon } from '../Icon';
+import { sectionTitle } from '../labels';
 import { useSite } from '../SiteContext';
 import { ACCENT } from '../strings';
 import { Dots, ProgressRing, SectionHead, SiteLink } from './common';
@@ -21,7 +22,7 @@ export function PhotosSection() {
   const oldT = i18n[lang] || i18n.fr;
   return (
     <section id="photos" className="bn-sec" aria-labelledby="h-photos">
-      <SectionHead id="h-photos" title={t('photos')} sub={t('photosSub')} />
+      <SectionHead id="h-photos" title={sectionTitle(t, 'photos', data)} sub={t('photosSub')} />
       {items.length === 0 ? (
         <p className="bn-photos-empty">{t('photosEmpty')}</p>
       ) : items.length < 3 ? (

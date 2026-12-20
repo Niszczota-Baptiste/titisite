@@ -298,7 +298,11 @@ Single-process Node app:
   the section's **big card** in the row at the top of « Mon parcours » /
   « Ce que je crée » (`sections/Cards.jsx`, `routes.js#pageCards`, shown from 2
   cards). A section with no content (no `certifications`, nothing `currently`)
-  is dropped from the page, the bar and the cards (`Public.jsx`).
+  is dropped from the page, the bar and the cards (`Public.jsx`). A section's
+  name follows its count everywhere it shows (« Expériences », « Formation »,
+  « Diplôme & certifications ») via `src/site/labels.js#sectionTitle`.
+  `.bn-shell` clips horizontal overflow: one element wider than the screen makes
+  iOS zoom the page out and the fixed background stops covering it.
   `SiteProvider` (`SiteContext.jsx`) adds `html.bn-site` while mounted: all site
   CSS (`site.css`, classes `bn-*`) is scoped under it, so admin/workspaces keep
   their own theme. Sub-pages (writing space, `/photos`, `/projects/:id`) wrap
